@@ -163,7 +163,76 @@ module pixel_generator_tb;
             fail_count = fail_count + 1;
         end
 
-        // --- TEST 6: Synchronous Reset overrides valid inputs ---
+        // --- TEST 6: Consecutive Valid Inputs (Cycle-by-cycle stream) ---
+        @(negedge clk);
+        pixel_valid_in = 1;
+        pixel_x_in = 10'd1; pixel_y_in = 10'd1;
+        red_in = 8'd10; green_in = 8'd20; blue_in = 8'd30;
+
+        @(negedge clk);
+        pixel_valid_in = 1;
+        pixel_x_in = 10'd2; pixel_y_in = 10'd2;
+        red_in = 8'd40; green_in = 8'd50; blue_in = 8'd60;
+
+        @(posedge clk);
+        #1;
+        if (pixel_valid_out === 1'b1 && red_out === 8'd40 && green_out === 8'd50 && blue_out === 8'd60 && pixel_x_out === 10'd2 && pixel_y_out === 10'd2) begin
+            $display("[TEST 6 PASS] Consecutive valid streaming correctly updates every clock edge.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 6 FAIL] Consecutive valid streaming failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // --- TEST 7: RGB Boundary Values (0, 1, 127, 128, 254, 255) ---
+        @(negedge clk);
+        pixel_valid_in = 1;
+        pixel_x_in = 10'd50; pixel_y_in = 10'd50;
+        red_in = 8'd0; green_in = 8'd1; blue_in = 8'd127;
+        @(posedge clk); #1;
+        if (red_out === 8'd0 && green_out === 8'd1 && blue_out === 8'd127) begin
+            $display("[TEST 7A PASS] RGB Lower Boundaries (0, 1, 127) verified.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 7A FAIL] RGB Lower Boundaries failed!");
+            fail_count = fail_count + 1;
+        end
+
+        @(negedge clk);
+        red_in = 8'd128; green_in = 8'd254; blue_in = 8'd255;
+        @(posedge clk); #1;
+        if (red_out === 8'd128 && green_out === 8'd254 && blue_out === 8'd255) begin
+            $display("[TEST 7B PASS] RGB Upper Boundaries (128, 254, 255) verified.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 7B FAIL] RGB Upper Boundaries failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // --- TEST 8: Coordinate Boundary Values (0, 1, 1022, 1023) ---
+        @(negedge clk);
+        pixel_x_in = 10'd0; pixel_y_in = 10'd1;
+        @(posedge clk); #1;
+        if (pixel_x_out === 10'd0 && pixel_y_out === 10'd1) begin
+            $display("[TEST 8A PASS] Coordinate min boundaries (0, 1) verified.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 8A FAIL] Coordinate min boundaries failed!");
+            fail_count = fail_count + 1;
+        end
+
+        @(negedge clk);
+        pixel_x_in = 10'd1022; pixel_y_in = 10'd1023;
+        @(posedge clk); #1;
+        if (pixel_x_out === 10'd1022 && pixel_y_out === 10'd1023) begin
+            $display("[TEST 8B PASS] Coordinate max boundaries (1022, 1023) verified.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 8B FAIL] Coordinate max boundaries failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // --- TEST 9: Synchronous Reset overrides valid inputs and clears registers ---
         @(negedge clk);
         rst = 1;
         pixel_valid_in = 1;
@@ -174,10 +243,10 @@ module pixel_generator_tb;
         @(posedge clk);
         #1;
         if (pixel_valid_out === 1'b0 && red_out === 8'd0 && green_out === 8'd0 && blue_out === 8'd0 && pixel_x_out === 10'd0 && pixel_y_out === 10'd0) begin
-            $display("[TEST 6 PASS] Synchronous reset overrides valid input and clears registers.");
+            $display("[TEST 9 PASS] Synchronous reset overrides valid input and clears registers.");
             pass_count = pass_count + 1;
         end else begin
-            $display("[TEST 6 FAIL] Synchronous reset override failed!");
+            $display("[TEST 9 FAIL] Synchronous reset override failed!");
             fail_count = fail_count + 1;
         end
 

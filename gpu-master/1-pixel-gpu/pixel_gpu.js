@@ -1,6 +1,6 @@
 // =============================================================================
 // EcrioniX GPU Master - Experiment 01: 1-Pixel GPU
-// Interactive RTL Simulation Engine, Waveform Canvas & Student Challenges
+// Interactive RTL Simulation Engine, High-DPI Waveform Canvas & Student Challenges
 // =============================================================================
 
 (function() {
@@ -11,6 +11,7 @@
 // Project: EcrioniX GPU Master - Experiment 01
 // Module:  pixel_generator
 // Purpose: Synthesizable 1-Pixel Graphics Pipeline Stage with Registered Latency
+// Author:  EcrioniX Hardware Engineering & VLSI Academy (https://ecrionix.org)
 // =============================================================================
 
 \`timescale 1ns / 1ps
@@ -64,20 +65,24 @@ module pixel_generator (
 endmodule`;
 
   const TB_SOURCE = `// =============================================================================
-// EcrioniX GPU Master - Experiment 01 Verification Testbench
+// Project: EcrioniX GPU Master - Experiment 01
+// Module:  pixel_generator_tb
+// Purpose: Hardware Verification Testbench for 1-Pixel Graphics Pipeline Stage
+// Author:  EcrioniX Hardware Engineering & VLSI Academy (https://ecrionix.org)
 // =============================================================================
 
 \`timescale 1ns / 1ps
 
 module pixel_generator_tb;
-    reg        clk = 0;
-    reg        rst = 1;
-    reg        pixel_valid_in = 0;
-    reg  [9:0] pixel_x_in = 0;
-    reg  [9:0] pixel_y_in = 0;
-    reg  [7:0] red_in = 0;
-    reg  [7:0] green_in = 0;
-    reg  [7:0] blue_in = 0;
+
+    reg        clk;
+    reg        rst;
+    reg        pixel_valid_in;
+    reg  [9:0] pixel_x_in;
+    reg  [9:0] pixel_y_in;
+    reg  [7:0] red_in;
+    reg  [7:0] green_in;
+    reg  [7:0] blue_in;
 
     wire       pixel_valid_out;
     wire [9:0] pixel_x_out;
@@ -86,36 +91,171 @@ module pixel_generator_tb;
     wire [7:0] green_out;
     wire [7:0] blue_out;
 
+    integer pass_count = 0;
+    integer fail_count = 0;
+
+    // Instantiate Unit Under Test (UUT)
     pixel_generator uut (
-        .clk(clk), .rst(rst),
+        .clk(clk),
+        .rst(rst),
         .pixel_valid_in(pixel_valid_in),
-        .pixel_x_in(pixel_x_in), .pixel_y_in(pixel_y_in),
-        .red_in(red_in), .green_in(green_in), .blue_in(blue_in),
+        .pixel_x_in(pixel_x_in),
+        .pixel_y_in(pixel_y_in),
+        .red_in(red_in),
+        .green_in(green_in),
+        .blue_in(blue_in),
         .pixel_valid_out(pixel_valid_out),
-        .pixel_x_out(pixel_x_out), .pixel_y_out(pixel_y_out),
-        .red_out(red_out), .green_out(green_out), .blue_out(blue_out)
+        .pixel_x_out(pixel_x_out),
+        .pixel_y_out(pixel_y_out),
+        .red_out(red_out),
+        .green_out(green_out),
+        .blue_out(blue_out)
     );
 
+    // 50 MHz clock generator (20ns period: 10ns HIGH, 10ns LOW)
     always #10 clk = ~clk;
 
     initial begin
         $dumpfile("pixel_sim.vcd");
         $dumpvars(0, pixel_generator_tb);
+
+        $display("=================================================================");
+        $display("   ECRIONIX GPU MASTER - EXPERIMENT 01: 1-PIXEL VERIFICATION    ");
+        $display("=================================================================");
+
+        clk = 0; rst = 1; pixel_valid_in = 0;
+        pixel_x_in = 10'd0; pixel_y_in = 10'd0;
+        red_in = 8'd0; green_in = 8'd0; blue_in = 8'd0;
+
         #25;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b0 && red_out === 8'd0 && green_out === 8'd0 && blue_out === 8'd0 && pixel_x_out === 10'd0 && pixel_y_out === 10'd0) begin
+            $display("[TEST 1 PASS] Reset holds all outputs at 0.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 1 FAIL] Reset did not clear outputs!");
+            fail_count = fail_count + 1;
+        end
+
         rst = 0;
+
+        // TEST 2: Pure Red Pixel at (0, 0)
         @(negedge clk);
-        pixel_valid_in = 1; red_in = 255; green_in = 0; blue_in = 0;
-        @(posedge clk);
-        #1;
-        $display("Captured Pixel: R=%d G=%d B=%d Valid=%b", red_out, green_out, blue_out, pixel_valid_out);
-        #50;
+        pixel_valid_in = 1; pixel_x_in = 10'd0; pixel_y_in = 10'd0;
+        red_in = 8'd255; green_in = 8'd0; blue_in = 8'd0;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b1 && red_out === 8'd255 && green_out === 8'd0 && blue_out === 8'd0 && pixel_x_out === 10'd0 && pixel_y_out === 10'd0) begin
+            $display("[TEST 2 PASS] Pure Red (255, 0, 0) at (0,0) captured with 1-cycle latency.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 2 FAIL] Pure Red failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // TEST 3: Pure Blue Pixel at (10, 20)
+        @(negedge clk);
+        pixel_valid_in = 1; pixel_x_in = 10'd10; pixel_y_in = 10'd20;
+        red_in = 8'd0; green_in = 8'd0; blue_in = 8'd255;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b1 && red_out === 8'd0 && green_out === 8'd0 && blue_out === 8'd255 && pixel_x_out === 10'd10 && pixel_y_out === 10'd20) begin
+            $display("[TEST 3 PASS] Pure Blue (0, 0, 255) at (10,20) captured correctly.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 3 FAIL] Pure Blue failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // TEST 4: Yellow Pixel at (100, 200)
+        @(negedge clk);
+        pixel_valid_in = 1; pixel_x_in = 10'd100; pixel_y_in = 10'd200;
+        red_in = 8'd255; green_in = 8'd255; blue_in = 8'd0;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b1 && red_out === 8'd255 && green_out === 8'd255 && blue_out === 8'd0 && pixel_x_out === 10'd100 && pixel_y_out === 10'd200) begin
+            $display("[TEST 4 PASS] Yellow (255, 255, 0) at (100,200) captured correctly.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 4 FAIL] Yellow failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // TEST 5: Valid=0 Output Retention Check
+        @(negedge clk);
+        pixel_valid_in = 0; pixel_x_in = 10'd555; pixel_y_in = 10'd777;
+        red_in = 8'd42; green_in = 8'd42; blue_in = 8'd42;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b0 && red_out === 8'd255 && green_out === 8'd255 && blue_out === 8'd0 && pixel_x_out === 10'd100 && pixel_y_out === 10'd200) begin
+            $display("[TEST 5 PASS] Valid=0 holds previous color/coords while pixel_valid_out goes LOW.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 5 FAIL] Outputs did not hold when valid=0!");
+            fail_count = fail_count + 1;
+        end
+
+        // TEST 6: Consecutive Valid Inputs
+        @(negedge clk);
+        pixel_valid_in = 1; pixel_x_in = 10'd1; pixel_y_in = 10'd1;
+        red_in = 8'd10; green_in = 8'd20; blue_in = 8'd30;
+        @(negedge clk);
+        pixel_valid_in = 1; pixel_x_in = 10'd2; pixel_y_in = 10'd2;
+        red_in = 8'd40; green_in = 8'd50; blue_in = 8'd60;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b1 && red_out === 8'd40 && green_out === 8'd50 && blue_out === 8'd60 && pixel_x_out === 10'd2 && pixel_y_out === 10'd2) begin
+            $display("[TEST 6 PASS] Consecutive valid streaming correctly updates every clock edge.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 6 FAIL] Consecutive valid streaming failed!");
+            fail_count = fail_count + 1;
+        end
+
+        // TEST 7: RGB Boundaries (0, 1, 127, 128, 254, 255)
+        @(negedge clk);
+        pixel_valid_in = 1; pixel_x_in = 10'd50; pixel_y_in = 10'd50;
+        red_in = 8'd0; green_in = 8'd1; blue_in = 8'd127;
+        @(posedge clk); #1;
+        if (red_out === 8'd0 && green_out === 8'd1 && blue_out === 8'd127) pass_count = pass_count + 1;
+        else fail_count = fail_count + 1;
+
+        @(negedge clk);
+        red_in = 8'd128; green_in = 8'd254; blue_in = 8'd255;
+        @(posedge clk); #1;
+        if (red_out === 8'd128 && green_out === 8'd254 && blue_out === 8'd255) pass_count = pass_count + 1;
+        else fail_count = fail_count + 1;
+
+        // TEST 8: Coordinate Boundaries (0, 1, 1022, 1023)
+        @(negedge clk);
+        pixel_x_in = 10'd0; pixel_y_in = 10'd1;
+        @(posedge clk); #1;
+        if (pixel_x_out === 10'd0 && pixel_y_out === 10'd1) pass_count = pass_count + 1;
+        else fail_count = fail_count + 1;
+
+        @(negedge clk);
+        pixel_x_in = 10'd1022; pixel_y_in = 10'd1023;
+        @(posedge clk); #1;
+        if (pixel_x_out === 10'd1022 && pixel_y_out === 10'd1023) pass_count = pass_count + 1;
+        else fail_count = fail_count + 1;
+
+        // TEST 9: Synchronous Reset override
+        @(negedge clk);
+        rst = 1; pixel_valid_in = 1; red_in = 8'd255; green_in = 8'd255; blue_in = 8'd255;
+        @(posedge clk); #1;
+        if (pixel_valid_out === 1'b0 && red_out === 8'd0 && green_out === 8'd0 && blue_out === 8'd0) begin
+            $display("[TEST 9 PASS] Synchronous reset overrides valid input and clears registers.");
+            pass_count = pass_count + 1;
+        end else begin
+            $display("[TEST 9 FAIL] Synchronous reset override failed!");
+            fail_count = fail_count + 1;
+        end
+
+        $display("=================================================================");
+        $display("   EXPERIMENT 01 SUMMARY: %0d PASSED, %0d FAILED               ", pass_count, fail_count);
+        $display("=================================================================");
+        #20;
         $finish;
     end
 endmodule`;
 
   // --- Hardware Simulation State ---
   const state = {
-    // Inputs (Wires)
     inputs: {
       clk: 0,
       rst: 0,
@@ -126,7 +266,6 @@ endmodule`;
       green_in: 0,
       blue_in: 0
     },
-    // Outputs (Registered D-Flip-Flops)
     registers: {
       pixel_valid_out: 0,
       pixel_x_out: 0,
@@ -138,16 +277,20 @@ endmodule`;
     cycle: 0,
     running: false,
     timer: null,
-    history: [], // Signal waveform history
+    history: [],
     challenges: {
-      c1: false, // Pure red
-      c2: false, // Pure blue
-      c3: false, // Yellow
-      c4: false, // White
-      c5: false, // Coords (10, 20)
-      c6: false  // Valid low hold
+      c1: false,
+      c2: false,
+      c3: false,
+      c4: false,
+      c5: false,
+      c6: false
     }
   };
+
+  // Waveform interactive viewer state
+  let waveZoom = 1.0;
+  let waveHoverIndex = null;
 
   // Helper functions
   function toBinary8(val) {
@@ -163,63 +306,52 @@ endmodule`;
     return `#${hr}${hg}${hb}`;
   }
 
-  // --- Cycle-Accurate Verilog Execution ---
+  // --- Cycle-Accurate Verilog RTL Step Execution ---
   function stepClockCycle() {
-    state.cycle++;
-    const inp = state.inputs;
-    const reg = state.registers;
+    state.cycle += 1;
+    state.inputs.clk = (state.inputs.clk === 0) ? 1 : 0;
 
-    // Simulate rising edge (posedge clk)
-    inp.clk = 1;
-
-    // RTL always @(posedge clk) logic
-    if (inp.rst === 1) {
-      reg.pixel_valid_out = 0;
-      reg.pixel_x_out = 0;
-      reg.pixel_y_out = 0;
-      reg.red_out = 0;
-      reg.green_out = 0;
-      reg.blue_out = 0;
+    // Rising edge posedge clk triggers sequential DFF updates
+    if (state.inputs.rst === 1) {
+      state.registers.pixel_valid_out = 0;
+      state.registers.pixel_x_out = 0;
+      state.registers.pixel_y_out = 0;
+      state.registers.red_out = 0;
+      state.registers.green_out = 0;
+      state.registers.blue_out = 0;
     } else {
-      reg.pixel_valid_out = inp.pixel_valid_in;
-      if (inp.pixel_valid_in === 1) {
-        reg.pixel_x_out = inp.pixel_x_in;
-        reg.pixel_y_out = inp.pixel_y_in;
-        reg.red_out = inp.red_in;
-        reg.green_out = inp.green_in;
-        reg.blue_out = inp.blue_in;
+      state.registers.pixel_valid_out = state.inputs.pixel_valid_in;
+      if (state.inputs.pixel_valid_in === 1) {
+        state.registers.pixel_x_out = state.inputs.pixel_x_in;
+        state.registers.pixel_y_out = state.inputs.pixel_y_in;
+        state.registers.red_out = state.inputs.red_in;
+        state.registers.green_out = state.inputs.green_in;
+        state.registers.blue_out = state.inputs.blue_in;
       }
-      // When pixel_valid_in is 0, registers hold their values!
     }
 
-    // Record waveform sample
+    // Record waveform snapshot
     state.history.push({
       cycle: state.cycle,
       clk: 1,
-      rst: inp.rst,
-      valid_in: inp.pixel_valid_in,
-      x_in: inp.pixel_x_in,
-      y_in: inp.pixel_y_in,
-      r_in: inp.red_in,
-      g_in: inp.green_in,
-      b_in: inp.blue_in,
-      valid_out: reg.pixel_valid_out,
-      x_out: reg.pixel_x_out,
-      y_out: reg.pixel_y_out,
-      r_out: reg.red_out,
-      g_out: reg.green_out,
-      b_out: reg.blue_out
+      rst: state.inputs.rst,
+      valid_in: state.inputs.pixel_valid_in,
+      x_in: state.inputs.pixel_x_in,
+      y_in: state.inputs.pixel_y_in,
+      r_in: state.inputs.red_in,
+      g_in: state.inputs.green_in,
+      b_in: state.inputs.blue_in,
+      valid_out: state.registers.pixel_valid_out,
+      x_out: state.registers.pixel_x_out,
+      y_out: state.registers.pixel_y_out,
+      r_out: state.registers.red_out,
+      g_out: state.registers.green_out,
+      b_out: state.registers.blue_out
     });
 
-    if (state.history.length > 25) {
+    if (state.history.length > 32) {
       state.history.shift();
     }
-
-    // Return clk to 0 for display
-    setTimeout(() => {
-      inp.clk = 0;
-      updateUI();
-    }, 150);
 
     checkChallenges();
     updateUI();
@@ -230,39 +362,26 @@ endmodule`;
     state.cycle = 0;
     state.inputs.clk = 0;
     state.inputs.rst = 0;
-    state.inputs.pixel_valid_in = 1;
-    state.inputs.pixel_x_in = 0;
-    state.inputs.pixel_y_in = 0;
-    state.inputs.red_in = 255;
-    state.inputs.green_in = 0;
-    state.inputs.blue_in = 0;
-
     state.registers.pixel_valid_out = 0;
     state.registers.pixel_x_out = 0;
     state.registers.pixel_y_out = 0;
     state.registers.red_out = 0;
     state.registers.green_out = 0;
     state.registers.blue_out = 0;
-
     state.history = [];
-    if (state.running) {
-      clearInterval(state.timer);
-      state.running = false;
-      const btn = document.getElementById('btnRunAuto');
-      if (btn) btn.innerHTML = '▶ Auto-Clock';
-    }
+    waveHoverIndex = null;
 
-    // Add initial cycle 0 sample
+    // Seed Cycle 0 initial state
     state.history.push({
       cycle: 0,
       clk: 0,
       rst: 0,
-      valid_in: 1,
-      x_in: 0,
-      y_in: 0,
-      r_in: 255,
-      g_in: 0,
-      b_in: 0,
+      valid_in: state.inputs.pixel_valid_in,
+      x_in: state.inputs.pixel_x_in,
+      y_in: state.inputs.pixel_y_in,
+      r_in: state.inputs.red_in,
+      g_in: state.inputs.green_in,
+      b_in: state.inputs.blue_in,
       valid_out: 0,
       x_out: 0,
       y_out: 0,
@@ -271,14 +390,12 @@ endmodule`;
       b_out: 0
     });
 
-    // Reset UI controls
-    document.getElementById('sliderRed').value = 255;
-    document.getElementById('sliderGreen').value = 0;
-    document.getElementById('sliderBlue').value = 0;
-    document.getElementById('inputCoordX').value = 0;
-    document.getElementById('inputCoordY').value = 0;
-    document.getElementById('chkValidIn').checked = true;
-    document.getElementById('chkRst').checked = false;
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.running = false;
+      const btn = document.getElementById('btnRunAuto');
+      if (btn) btn.innerHTML = '▶ Auto-Clock';
+    }
 
     updateUI();
     drawWaveforms();
@@ -289,236 +406,504 @@ endmodule`;
     const reg = state.registers;
     const inp = state.inputs;
 
-    // Challenge 1: Pure Red
-    if (reg.valid_out === 1 && reg.red_out === 255 && reg.green_out === 0 && reg.blue_out === 0) {
-      state.challenges.c1 = true;
+    if (reg.pixel_valid_out === 1 && reg.red_out === 255 && reg.green_out === 0 && reg.blue_out === 0) {
+      markChallenge('c1', true);
     }
-    // Challenge 2: Pure Blue
-    if (reg.valid_out === 1 && reg.red_out === 0 && reg.green_out === 0 && reg.blue_out === 255) {
-      state.challenges.c2 = true;
+    if (reg.pixel_valid_out === 1 && reg.red_out === 0 && reg.green_out === 0 && reg.blue_out === 255) {
+      markChallenge('c2', true);
     }
-    // Challenge 3: Pure Yellow (255, 255, 0)
-    if (reg.valid_out === 1 && reg.red_out === 255 && reg.green_out === 255 && reg.blue_out === 0) {
-      state.challenges.c3 = true;
+    if (reg.pixel_valid_out === 1 && reg.red_out === 255 && reg.green_out === 255 && reg.blue_out === 0) {
+      markChallenge('c3', true);
     }
-    // Challenge 4: Pure White (255, 255, 255)
-    if (reg.valid_out === 1 && reg.red_out === 255 && reg.green_out === 255 && reg.blue_out === 255) {
-      state.challenges.c4 = true;
+    if (reg.pixel_valid_out === 1 && reg.red_out === 255 && reg.green_out === 255 && reg.blue_out === 255) {
+      markChallenge('c4', true);
     }
-    // Challenge 5: Coords (10, 20)
-    if (reg.valid_out === 1 && reg.pixel_x_out === 10 && reg.pixel_y_out === 20) {
-      state.challenges.c5 = true;
+    if (reg.pixel_valid_out === 1 && reg.pixel_x_out === 10 && reg.pixel_y_out === 20) {
+      markChallenge('c5', true);
     }
-    // Challenge 6: Valid low behavior observed (valid_out=0 while outputs retain non-zero color)
-    if (reg.valid_out === 0 && (reg.red_out > 0 || reg.green_out > 0 || reg.blue_out > 0) && inp.rst === 0) {
-      state.challenges.c6 = true;
+    if (inp.pixel_valid_in === 0 && reg.pixel_valid_out === 0 && (reg.red_out > 0 || reg.green_out > 0 || reg.blue_out > 0)) {
+      markChallenge('c6', true);
     }
-
-    updateChallengeCards();
   }
 
-  function updateChallengeCards() {
-    let solvedCount = 0;
-    for (let i = 1; i <= 6; i++) {
-      const key = `c${i}`;
-      const card = document.getElementById(`challengeCard${i}`);
-      const badge = document.getElementById(`challengeBadge${i}`);
-      if (state.challenges[key]) {
-        solvedCount++;
-        if (card) card.classList.add('solved');
-        if (badge) {
-          badge.textContent = '✅ Solved!';
-          badge.className = 'gpu-challenge-badge solved';
-        }
+  function markChallenge(id, passed) {
+    if (!state.challenges[id] && passed) {
+      state.challenges[id] = true;
+      const num = id.slice(1);
+      const card = document.getElementById(`challengeCard${num}`);
+      const badge = document.getElementById(`challengeBadge${num}`);
+      if (card && badge) {
+        card.classList.add('completed');
+        badge.classList.remove('pending');
+        badge.classList.add('completed');
+        badge.textContent = '✓ Completed';
+      }
+      updateProgressCount();
+    }
+  }
+
+  function updateProgressCount() {
+    const completed = Object.values(state.challenges).filter(Boolean).length;
+    const elProg = document.getElementById('challengesProgress');
+    if (elProg) {
+      elProg.textContent = `${completed} / 6 Completed`;
+      if (completed === 6) {
+        elProg.style.background = '#10B981';
+        elProg.style.color = '#FFF';
       }
     }
-    const progressEl = document.getElementById('challengesProgress');
-    if (progressEl) {
-      progressEl.textContent = `${solvedCount} / 6 Completed`;
-    }
   }
 
-  // --- UI Renderer ---
+  // --- UI Update Routine ---
   function updateUI() {
     const inp = state.inputs;
     const reg = state.registers;
 
-    // 1. Sliders & Channel displays
-    document.getElementById('valRed').textContent = inp.red_in;
-    document.getElementById('valGreen').textContent = inp.green_in;
-    document.getElementById('valBlue').textContent = inp.blue_in;
+    // Slider badges
+    const rBadge = document.getElementById('badgeRed');
+    const gBadge = document.getElementById('badgeGreen');
+    const bBadge = document.getElementById('badgeBlue');
+    if (rBadge) rBadge.textContent = inp.red_in;
+    if (gBadge) gBadge.textContent = inp.green_in;
+    if (bBadge) bBadge.textContent = inp.blue_in;
 
-    // 2. Magnified Single Pixel Output
-    const pixelBox = document.getElementById('magnifiedPixel');
+    // Coordinate inputs
+    const inX = document.getElementById('inputCoordX');
+    const inY = document.getElementById('inputCoordY');
+    if (inX && inX.value !== String(inp.pixel_x_in)) inX.value = inp.pixel_x_in;
+    if (inY && inY.value !== String(inp.pixel_y_in)) inY.value = inp.pixel_y_in;
+
+    // Valid and Reset checkboxes
+    const chkValid = document.getElementById('chkValidIn');
+    const chkRst = document.getElementById('chkRst');
+    if (chkValid) chkValid.checked = (inp.pixel_valid_in === 1);
+    if (chkRst) chkRst.checked = (inp.rst === 1);
+
+    // Active simulated pixel color
     const hexColor = toHexColor(reg.red_out, reg.green_out, reg.blue_out);
+    const pixelBox = document.getElementById('simulatedPixelDisplay');
     if (pixelBox) {
       pixelBox.style.backgroundColor = hexColor;
+      pixelBox.style.boxShadow = `0 12px 36px ${hexColor}55`;
+    }
+
+    // Magnified pixel readout overlays
+    const elHex = document.getElementById('readoutHex');
+    const elRgb = document.getElementById('readoutRgb');
+    const elCoord = document.getElementById('readoutCoords');
+    const elStatus = document.getElementById('readoutStatus');
+
+    if (elHex) elHex.textContent = hexColor;
+    if (elRgb) elRgb.textContent = `RGB(${reg.red_out}, ${reg.green_out}, ${reg.blue_out})`;
+    if (elCoord) elCoord.textContent = `(X=${reg.pixel_x_out}, Y=${reg.pixel_y_out})`;
+    if (elStatus) {
       if (reg.pixel_valid_out === 1) {
-        pixelBox.classList.remove('stale');
-        pixelBox.style.boxShadow = `0 12px 30px ${hexColor}55`;
+        elStatus.textContent = 'ACTIVE VALID';
+        elStatus.style.background = 'rgba(16, 185, 129, 0.2)';
+        elStatus.style.color = '#10B981';
       } else {
-        pixelBox.classList.add('stale');
-        pixelBox.style.boxShadow = 'none';
+        elStatus.textContent = 'HELD REGISTER';
+        elStatus.style.background = 'rgba(148, 163, 184, 0.15)';
+        elStatus.style.color = '#94A3B8';
       }
     }
 
-    // 3. Telemetry values
-    document.getElementById('telemCoords').textContent = `(${reg.pixel_x_out}, ${reg.pixel_y_out})`;
-    document.getElementById('telemDecimal').textContent = `rgb(${reg.red_out}, ${reg.green_out}, ${reg.blue_out})`;
-    document.getElementById('telemHex').textContent = hexColor;
-    document.getElementById('telemBinary').textContent = `${toBinary8(reg.red_out)}_${toBinary8(reg.green_out)}_${toBinary8(reg.blue_out)}`;
+    // Binary Bus Bit Display
+    const elBinR = document.getElementById('binRed');
+    const elBinG = document.getElementById('binGreen');
+    const elBinB = document.getElementById('binBlue');
+    if (elBinR) elBinR.textContent = toBinary8(reg.red_out);
+    if (elBinG) elBinG.textContent = toBinary8(reg.green_out);
+    if (elBinB) elBinB.textContent = toBinary8(reg.blue_out);
 
-    const statusBadge = document.getElementById('telemStatus');
-    if (statusBadge) {
-      if (reg.pixel_valid_out === 1) {
-        statusBadge.innerHTML = '<span style="color:#16A34A;font-weight:800">● VALID (Active)</span>';
-      } else {
-        statusBadge.innerHTML = '<span style="color:#D97706;font-weight:800">○ INVALID (Stale / Blank)</span>';
-      }
-    }
+    // Coordinate Binary Display
+    const elBinX = document.getElementById('binCoordX');
+    const elBinY = document.getElementById('binCoordY');
+    if (elBinX) elBinX.textContent = toBinary10(reg.pixel_x_out);
+    if (elBinY) elBinY.textContent = toBinary10(reg.pixel_y_out);
 
-    // 4. Educational Math Panel
-    document.getElementById('mathRedDec').textContent = inp.red_in;
-    document.getElementById('mathRedBin').textContent = toBinary8(inp.red_in);
-    document.getElementById('mathGreenDec').textContent = inp.green_in;
-    document.getElementById('mathGreenBin').textContent = toBinary8(inp.green_in);
-    document.getElementById('mathBlueDec').textContent = inp.blue_in;
-    document.getElementById('mathBlueBin').textContent = toBinary8(inp.blue_in);
-    document.getElementById('mathResultHex').textContent = toHexColor(inp.red_in, inp.green_in, inp.blue_in);
-    document.getElementById('mathColorDot').style.backgroundColor = toHexColor(inp.red_in, inp.green_in, inp.blue_in);
+    // Clock indicator and cycle count
+    const ind = document.getElementById('clkIndicator');
+    if (ind) ind.classList.toggle('active', inp.clk === 1);
+    const cyc = document.getElementById('simCycleCount');
+    if (cyc) cyc.textContent = `Cycle: ${state.cycle}`;
 
-    // 5. Simulation Toolbar & Cycle Indicator
-    document.getElementById('simCycleCount').textContent = `Cycle: ${state.cycle}`;
-    const clkIndicator = document.getElementById('clkIndicator');
-    if (clkIndicator) {
-      if (inp.clk === 1) clkIndicator.classList.add('high');
-      else clkIndicator.classList.remove('high');
-    }
-
-    // 6. Signal Table
+    // Signal Probe Table
     document.getElementById('sigClk').textContent = inp.clk;
     document.getElementById('sigRst').textContent = inp.rst;
     document.getElementById('sigValidIn').textContent = inp.pixel_valid_in;
     document.getElementById('sigCoordIn').textContent = `(${inp.pixel_x_in}, ${inp.pixel_y_in})`;
     document.getElementById('sigRgbIn').textContent = `${toHexColor(inp.red_in, inp.green_in, inp.blue_in)} (${inp.red_in},${inp.green_in},${inp.blue_in})`;
+
     document.getElementById('sigValidOut').textContent = reg.pixel_valid_out;
     document.getElementById('sigCoordOut').textContent = `(${reg.pixel_x_out}, ${reg.pixel_y_out})`;
     document.getElementById('sigRgbOut').textContent = `${hexColor} (${reg.red_out},${reg.green_out},${reg.blue_out})`;
+
+    // Block Diagram live signals
+    const svgInRgb = document.getElementById('svgInRgb');
+    if (svgInRgb) svgInRgb.textContent = `${inp.red_in},${inp.green_in},${inp.blue_in}`;
+    const svgInCoords = document.getElementById('svgInCoords');
+    if (svgInCoords) svgInCoords.textContent = `${inp.pixel_x_in},${inp.pixel_y_in}`;
+    const svgInValid = document.getElementById('svgInValid');
+    if (svgInValid) svgInValid.textContent = `valid=${inp.pixel_valid_in}`;
+    const svgOutRgb = document.getElementById('svgOutRgb');
+    if (svgOutRgb) svgOutRgb.textContent = `${reg.red_out},${reg.green_out},${reg.blue_out}`;
+    const svgOutCoords = document.getElementById('svgOutCoords');
+    if (svgOutCoords) svgOutCoords.textContent = `${reg.pixel_x_out},${reg.pixel_y_out}`;
+    const svgOutValid = document.getElementById('svgOutValid');
+    if (svgOutValid) svgOutValid.textContent = `valid=${reg.pixel_valid_out}`;
+    const svgPixelPreview = document.getElementById('svgPixelPreview');
+    if (svgPixelPreview) svgPixelPreview.setAttribute('fill', hexColor);
   }
 
-  // --- Dynamic Digital Waveform Drawing ---
+  // --- High-DPI Digital Waveform Engine ---
   function drawWaveforms() {
     const canvas = document.getElementById('waveCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
-
-    // Clear background
-    ctx.fillStyle = '#090D16';
-    ctx.fillRect(0, 0, width, height);
 
     const history = state.history;
     if (history.length === 0) return;
 
     const signals = [
-      { name: 'clk', type: 'digital' },
-      { name: 'rst', type: 'digital' },
-      { name: 'valid_in', type: 'digital' },
-      { name: 'coords_in', type: 'bus' },
-      { name: 'rgb_in', type: 'color' },
-      { name: 'valid_out', type: 'digital' },
-      { name: 'coords_out', type: 'bus' },
-      { name: 'rgb_out', type: 'color' }
+      { name: 'clk',               type: 'digital',    color: '#38BDF8' },
+      { name: 'rst',               type: 'digital',    color: '#EF4444' },
+      { name: 'valid_in',          type: 'digital',    color: '#A855F7' },
+      { name: 'coords_in [9:0]',   type: 'bus_coords', color: '#60A5FA' },
+      { name: 'RGB_in [23:0]',     type: 'color_in',   color: '#EC4899' },
+      { name: 'valid_out',         type: 'digital',    color: '#22C55E' },
+      { name: 'coords_out [9:0]',  type: 'bus_coords', color: '#38BDF8' },
+      { name: 'RGB_out [23:0]',    type: 'color_out',  color: '#10B981' }
     ];
 
-    const labelWidth = 90;
-    const plotWidth = width - labelWidth - 20;
-    const rowHeight = height / signals.length;
-    const stepX = Math.max(28, plotWidth / 24);
+    const labelWidth = 150;
+    const rowHeight = 36;
+    const topMargin = 30;
+    const cssHeight = topMargin + signals.length * rowHeight + 10;
 
-    // Draw grid lines
-    ctx.strokeStyle = '#1E293B';
-    ctx.lineWidth = 1;
-    for (let r = 0; r <= signals.length; r++) {
-      ctx.beginPath();
-      ctx.moveTo(labelWidth, r * rowHeight);
-      ctx.lineTo(width, r * rowHeight);
-      ctx.stroke();
+    // Device Pixel Ratio scaling for ultra-sharp typography and vector lines
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const parentWidth = (canvas.parentElement ? canvas.parentElement.clientWidth : 900) || 900;
+    const basePlotWidth = Math.max(500, parentWidth - labelWidth - 30);
+    const stepX = Math.max(56, Math.round((basePlotWidth / Math.max(8, history.length)) * waveZoom));
+    const totalCssWidth = Math.max(parentWidth, labelWidth + history.length * stepX + 60);
+
+    canvas.style.width = totalCssWidth + 'px';
+    canvas.style.height = cssHeight + 'px';
+
+    if (canvas.width !== Math.round(totalCssWidth * dpr) || canvas.height !== Math.round(cssHeight * dpr)) {
+      canvas.width = Math.round(totalCssWidth * dpr);
+      canvas.height = Math.round(cssHeight * dpr);
     }
 
-    // Draw signals
+    ctx.resetTransform ? ctx.resetTransform() : ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+
+    // Clear background
+    ctx.fillStyle = '#090D16';
+    ctx.fillRect(0, 0, totalCssWidth, cssHeight);
+
+    // 1. Cycle Columns & Timing Grid
+    for (let i = 0; i < history.length; i++) {
+      const h = history[i];
+      const x0 = labelWidth + i * stepX;
+      const x1 = x0 + stepX;
+
+      // Active Valid Strobe Background Highlight
+      if (h.valid_out === 1) {
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+        ctx.fillRect(x0, topMargin, stepX, cssHeight - topMargin);
+      }
+
+      // Vertical Grid Lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, topMargin);
+      ctx.lineTo(x0, cssHeight);
+      ctx.stroke();
+
+      // Rising Clock Edge Tick Mark
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(x0, topMargin - 4);
+      ctx.lineTo(x0, topMargin + 6);
+      ctx.stroke();
+
+      // Cycle Header Number & Time in Nanoseconds
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = (waveHoverIndex === i) ? '#38BDF8' : '#94A3B8';
+      ctx.textAlign = 'center';
+      ctx.fillText(`C${h.cycle}`, x0 + stepX / 2, 14);
+
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748B';
+      ctx.fillText(`${h.cycle * 20}ns`, x0 + stepX / 2, 25);
+    }
+
+    // 2. Horizontal Signal Dividers
     signals.forEach((sig, rIdx) => {
-      const yBase = (rIdx + 1) * rowHeight - 6;
-      const yHigh = rIdx * rowHeight + 8;
+      const yBase = topMargin + (rIdx + 1) * rowHeight;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, yBase);
+      ctx.lineTo(totalCssWidth, yBase);
+      ctx.stroke();
+    });
 
-      // Label
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '10px monospace';
-      ctx.fillText(sig.name, 10, yBase - 6);
+    // 3. Render Signal Traces
+    signals.forEach((sig, rIdx) => {
+      const yBase = topMargin + (rIdx + 1) * rowHeight - 8;
+      const yHigh = yBase - 18;
 
-      // Waveform trace
       history.forEach((h, i) => {
         const x0 = labelWidth + i * stepX;
         const x1 = x0 + stepX;
 
         if (sig.type === 'digital') {
-          const val = (sig.name === 'clk') ? (i % 2 === 0 ? 0 : 1) : h[sig.name];
+          let val = 0;
+          if (sig.name === 'clk') val = (i % 2 === 0 ? 0 : 1);
+          else if (sig.name === 'rst') val = h.rst;
+          else if (sig.name === 'valid_in') val = h.valid_in;
+          else if (sig.name === 'valid_out') val = h.valid_out;
+
           const y = (val === 1) ? yHigh : yBase;
 
-          ctx.strokeStyle = (sig.name === 'clk') ? '#38BDF8' : (val === 1 ? '#10B981' : '#64748B');
-          ctx.lineWidth = 1.5;
-
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          if (i === 0) ctx.moveTo(x0, y);
-          else {
-            const prevVal = (sig.name === 'clk') ? ((i - 1) % 2 === 0 ? 0 : 1) : history[i - 1][sig.name];
-            const prevY = (prevVal === 1) ? yHigh : yBase;
-            ctx.moveTo(x0, prevY);
+
+          if (i === 0) {
+            ctx.moveTo(x0, y);
+          } else {
+            let prevVal = 0;
+            const ph = history[i - 1];
+            if (sig.name === 'clk') prevVal = ((i - 1) % 2 === 0 ? 0 : 1);
+            else if (sig.name === 'rst') prevVal = ph.rst;
+            else if (sig.name === 'valid_in') prevVal = ph.valid_in;
+            else if (sig.name === 'valid_out') prevVal = ph.valid_out;
+
+            const yPrev = (prevVal === 1) ? yHigh : yBase;
+            ctx.moveTo(x0, yPrev);
             ctx.lineTo(x0, y);
           }
           ctx.lineTo(x1, y);
           ctx.stroke();
 
-        } else if (sig.type === 'bus') {
-          // Bus hex box
-          const text = (sig.name === 'coords_in') ? `(${h.x_in},${h.y_in})` : `(${h.x_out},${h.y_out})`;
-          ctx.strokeStyle = '#6366F1';
-          ctx.fillStyle = '#1E293B';
+          // Value marker
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.fillStyle = (val === 1) ? sig.color : '#64748B';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(val), x0 + stepX / 2, (val === 1 ? yHigh - 3 : yBase - 3));
+
+        } else if (sig.type === 'bus_coords') {
+          const isOut = (sig.name.indexOf('out') !== -1);
+          const coordsText = isOut ? `(${h.x_out},${h.y_out})` : `(${h.x_in},${h.y_in})`;
+
+          // Hexagonal bus polygon
           ctx.beginPath();
-          ctx.moveTo(x0 + 2, (yBase + yHigh) / 2);
-          ctx.lineTo(x0 + 6, yHigh + 2);
-          ctx.lineTo(x1 - 6, yHigh + 2);
-          ctx.lineTo(x1 - 2, (yBase + yHigh) / 2);
-          ctx.lineTo(x1 - 6, yBase - 2);
-          ctx.lineTo(x0 + 6, yBase - 2);
+          ctx.moveTo(x0 + 4, yBase - 9);
+          ctx.lineTo(x0 + 8, yHigh);
+          ctx.lineTo(x1 - 8, yHigh);
+          ctx.lineTo(x1 - 4, yBase - 9);
+          ctx.lineTo(x1 - 8, yBase);
+          ctx.lineTo(x0 + 8, yBase);
           ctx.closePath();
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
           ctx.fill();
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
 
-          ctx.fillStyle = '#E2E8F0';
-          ctx.font = '9px monospace';
-          ctx.fillText(text, x0 + 6, yBase - 5);
+          ctx.font = 'bold 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'center';
+          ctx.fillText(coordsText, x0 + stepX / 2, yBase - 4);
 
-        } else if (sig.type === 'color') {
-          // Color tile
-          const hex = (sig.name === 'rgb_in') ? toHexColor(h.r_in, h.g_in, h.b_in) : toHexColor(h.r_out, h.g_out, h.b_out);
+        } else if (sig.type === 'color_in' || sig.type === 'color_out') {
+          const isOut = (sig.type === 'color_out');
+          const r = isOut ? h.r_out : h.r_in;
+          const g = isOut ? h.g_out : h.g_in;
+          const b = isOut ? h.b_out : h.b_in;
+          const hex = toHexColor(r, g, b);
+
+          // Hexagonal bus polygon
+          ctx.beginPath();
+          ctx.moveTo(x0 + 4, yBase - 9);
+          ctx.lineTo(x0 + 8, yHigh);
+          ctx.lineTo(x1 - 8, yHigh);
+          ctx.lineTo(x1 - 4, yBase - 9);
+          ctx.lineTo(x1 - 8, yBase);
+          ctx.lineTo(x0 + 8, yBase);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fill();
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Color preview chip
           ctx.fillStyle = hex;
-          ctx.fillRect(x0 + 3, yHigh + 3, stepX - 6, rowHeight - 12);
-          ctx.strokeStyle = '#FFFFFF33';
-          ctx.strokeRect(x0 + 3, yHigh + 3, stepX - 6, rowHeight - 12);
+          ctx.fillRect(x0 + 10, yHigh + 3, 12, 12);
+          ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x0 + 10, yHigh + 3, 12, 12);
 
-          ctx.fillStyle = (h.r_in + h.g_in + h.b_in > 380) ? '#000' : '#FFF';
-          ctx.font = '8px monospace';
-          ctx.fillText(hex.slice(1), x0 + 4, yBase - 6);
+          // Hex string
+          ctx.font = 'bold 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'left';
+          ctx.fillText(hex, x0 + 26, yBase - 4);
         }
       });
     });
+
+    // 4. Signal Label Gutter (Fixed Overlay)
+    ctx.fillStyle = '#0B1120';
+    ctx.fillRect(0, 0, labelWidth, cssHeight);
+
+    // Gutter Divider Line
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(labelWidth, 0);
+    ctx.lineTo(labelWidth, cssHeight);
+    ctx.stroke();
+
+    // Gutter Header
+    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'left';
+    ctx.fillText('SIGNAL NAME', 14, 18);
+
+    signals.forEach((sig, rIdx) => {
+      const yBase = topMargin + (rIdx + 1) * rowHeight - 8;
+      ctx.font = 'bold 13px "JetBrains Mono", monospace';
+      ctx.fillStyle = sig.color;
+      ctx.textAlign = 'left';
+      ctx.fillText(sig.name, 14, yBase - 3);
+    });
+
+    // 5. Interactive Cursor Line & Tooltip Indicator
+    if (waveHoverIndex !== null && waveHoverIndex >= 0 && waveHoverIndex < history.length) {
+      const hx = labelWidth + waveHoverIndex * stepX + stepX / 2;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, topMargin);
+      ctx.lineTo(hx, cssHeight);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Cursor Top Pill
+      ctx.fillStyle = '#38BDF8';
+      ctx.beginPath();
+      ctx.arc(hx, topMargin, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // --- Waveform Interaction & Hover Handlers ---
+  function setupWaveformInteraction() {
+    const canvas = document.getElementById('waveCanvas');
+    const readout = document.getElementById('waveCursorInfo');
+    if (!canvas) return;
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const labelWidth = 150;
+
+      if (mouseX < labelWidth) {
+        waveHoverIndex = null;
+        drawWaveforms();
+        return;
+      }
+
+      const history = state.history;
+      if (history.length === 0) return;
+
+      const parentWidth = (canvas.parentElement ? canvas.parentElement.clientWidth : 900) || 900;
+      const basePlotWidth = Math.max(500, parentWidth - labelWidth - 30);
+      const stepX = Math.max(56, Math.round((basePlotWidth / Math.max(8, history.length)) * waveZoom));
+
+      const idx = Math.floor((mouseX - labelWidth) / stepX);
+      if (idx >= 0 && idx < history.length) {
+        waveHoverIndex = idx;
+        const h = history[idx];
+        const hexIn = toHexColor(h.r_in, h.g_in, h.b_in);
+        const hexOut = toHexColor(h.r_out, h.g_out, h.b_out);
+
+        if (readout) {
+          readout.innerHTML = `
+            <span style="color:#FFF;background:#0284C7;padding:0.15rem 0.45rem;border-radius:4px;font-weight:700">Cycle C${h.cycle} (@${h.cycle * 20}ns)</span>
+            <span>clk: <strong style="color:#38BDF8">${h.clk}</strong></span>
+            <span>rst: <strong style="color:#EF4444">${h.rst}</strong></span>
+            <span>valid_in: <strong style="color:#A855F7">${h.valid_in}</strong></span>
+            <span>coords_in: <strong style="color:#60A5FA">(${h.x_in},${h.y_in})</strong></span>
+            <span>rgb_in: <strong style="color:#EC4899">${hexIn}</strong></span>
+            <span>valid_out: <strong style="color:#22C55E">${h.valid_out}</strong></span>
+            <span>coords_out: <strong style="color:#38BDF8">(${h.x_out},${h.y_out})</strong></span>
+            <span>rgb_out: <strong style="color:#10B981">${hexOut}</strong></span>
+          `;
+        }
+        drawWaveforms();
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      waveHoverIndex = null;
+      if (readout) {
+        readout.innerHTML = `<span style="color:#64748B;">Move cursor over waveform to inspect cycle-accurate signal states</span>`;
+      }
+      drawWaveforms();
+    });
+
+    // Zoom & View Controls
+    const btnZoomIn = document.getElementById('waveZoomIn');
+    const btnZoomOut = document.getElementById('waveZoomOut');
+    const btnFit = document.getElementById('waveFit');
+    const btnReset = document.getElementById('waveReset');
+    const badgeZoom = document.getElementById('waveZoomLevel');
+
+    function updateZoomBadge() {
+      if (badgeZoom) badgeZoom.textContent = `Zoom: ${Math.round(waveZoom * 100)}%`;
+    }
+
+    if (btnZoomIn) {
+      btnZoomIn.addEventListener('click', () => {
+        waveZoom = Math.min(2.5, +(waveZoom + 0.25).toFixed(2));
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnZoomOut) {
+      btnZoomOut.addEventListener('click', () => {
+        waveZoom = Math.max(0.6, +(waveZoom - 0.25).toFixed(2));
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnFit) {
+      btnFit.addEventListener('click', () => {
+        waveZoom = 1.0;
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        waveZoom = 1.0;
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
   }
 
   // --- Event Handlers Setup ---
   function setupEventListeners() {
-    // Sliders
     const sR = document.getElementById('sliderRed');
     const sG = document.getElementById('sliderGreen');
     const sB = document.getElementById('sliderBlue');
@@ -558,16 +943,16 @@ endmodule`;
 
     // Preset Buttons
     document.querySelectorAll('[data-preset-r]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         const r = parseInt(btn.getAttribute('data-preset-r'), 10);
         const g = parseInt(btn.getAttribute('data-preset-g'), 10);
         const b = parseInt(btn.getAttribute('data-preset-b'), 10);
         state.inputs.red_in = r;
         state.inputs.green_in = g;
         state.inputs.blue_in = b;
-        sR.value = r;
-        sG.value = g;
-        sB.value = b;
+        if (sR) sR.value = r;
+        if (sG) sG.value = g;
+        if (sB) sB.value = b;
         updateUI();
       });
     });
@@ -661,11 +1046,12 @@ endmodule`;
         }
       });
     }
+
+    setupWaveformInteraction();
   }
 
   // Initialization
   window.addEventListener('DOMContentLoaded', () => {
-    // Populate code block
     const codeEl = document.getElementById('verilogCodeDisplay');
     if (codeEl) codeEl.textContent = RTL_SOURCE;
 

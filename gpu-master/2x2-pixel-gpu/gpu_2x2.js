@@ -503,139 +503,254 @@
   }
 
   // =========================================================================
-  // 5. TIMING DIAGRAM (HTML5 CANVAS WAVEFORMS)
+  // 5. TIMING DIAGRAM (HIGH-DPI HTML5 CANVAS WAVEFORMS)
   // =========================================================================
+  let waveZoom = 1.0;
+  let waveHoverIndex = null;
+
   function drawWaveforms() {
     const canvas = el.waveCanvas;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
-
-    ctx.clearRect(0, 0, width, height);
-
-    // Background grid
-    ctx.fillStyle = '#0A0F1D';
-    ctx.fillRect(0, 0, width, height);
 
     const signals = [
-      { name: 'clk', type: 'digital', color: '#38BDF8' },
-      { name: 'rst', type: 'digital', color: '#EF4444' },
-      { name: 'start', type: 'digital', color: '#A855F7' },
-      { name: 'busy', type: 'digital', color: '#F59E0B' },
-      { name: 'pixel_valid', type: 'digital', color: '#22C55E' },
-      { name: 'pixel_x [1:0]', type: 'bus', color: '#60A5FA' },
-      { name: 'pixel_y [1:0]', type: 'bus', color: '#60A5FA' },
-      { name: 'RGB [23:0]', type: 'bus', color: '#EC4899' },
-      { name: 'done', type: 'digital', color: '#10B981' }
+      { name: 'clk',              type: 'digital', color: '#38BDF8' },
+      { name: 'rst',              type: 'digital', color: '#EF4444' },
+      { name: 'start',            type: 'digital', color: '#A855F7' },
+      { name: 'busy',             type: 'digital', color: '#F59E0B' },
+      { name: 'pixel_valid',      type: 'digital', color: '#22C55E' },
+      { name: 'pixel_x [1:0]',    type: 'bus_x',   color: '#60A5FA' },
+      { name: 'pixel_y [1:0]',    type: 'bus_y',   color: '#818CF8' },
+      { name: 'RGB [23:0]',       type: 'bus_rgb', color: '#EC4899' },
+      { name: 'done',             type: 'digital', color: '#10B981' }
     ];
 
-    const labelWidth = 120;
-    const availableWidth = width - labelWidth - 20;
-    const visibleCycles = Math.max(8, waveHistory.length);
-    const stepX = availableWidth / visibleCycles;
-    const rowHeight = 28;
-    const topMargin = 26;
+    const labelWidth = 150;
+    const rowHeight = 36;
+    const topMargin = 32;
+    const cssHeight = topMargin + signals.length * rowHeight + 10;
 
-    // Cycle header numbers
-    ctx.font = '10px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#64748B';
-    ctx.textAlign = 'center';
-    for (let c = 0; c < visibleCycles; c++) {
-      const cx = labelWidth + c * stepX + stepX / 2;
-      ctx.fillText(`C${c + 1}`, cx, 16);
-      // Vertical grid lines
+    // High-DPI Scaling via Device Pixel Ratio
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const parentWidth = (canvas.parentElement ? canvas.parentElement.clientWidth : 900) || 900;
+    const basePlotWidth = Math.max(500, parentWidth - labelWidth - 30);
+    const count = Math.max(8, waveHistory.length);
+    const stepX = Math.max(58, Math.round((basePlotWidth / count) * waveZoom));
+    const totalCssWidth = Math.max(parentWidth, labelWidth + waveHistory.length * stepX + 60);
+
+    canvas.style.width = totalCssWidth + 'px';
+    canvas.style.height = cssHeight + 'px';
+
+    if (canvas.width !== Math.round(totalCssWidth * dpr) || canvas.height !== Math.round(cssHeight * dpr)) {
+      canvas.width = Math.round(totalCssWidth * dpr);
+      canvas.height = Math.round(cssHeight * dpr);
+    }
+
+    ctx.resetTransform ? ctx.resetTransform() : ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+
+    // Clear background
+    ctx.fillStyle = '#090D16';
+    ctx.fillRect(0, 0, totalCssWidth, cssHeight);
+
+    // 1. Grid, Column Glows and Cycle Headers
+    for (let i = 0; i < waveHistory.length; i++) {
+      const snap = waveHistory[i];
+      const x0 = labelWidth + i * stepX;
+      const x1 = x0 + stepX;
+
+      // Active Valid Strobe Background Glow
+      if (snap.valid) {
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+        ctx.fillRect(x0, topMargin, stepX, cssHeight - topMargin);
+      }
+
+      // Vertical Grid Line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, topMargin);
+      ctx.lineTo(x0, cssHeight);
+      ctx.stroke();
+
+      // Rising Edge Tick
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(x0, topMargin - 4);
+      ctx.lineTo(x0, topMargin + 6);
+      ctx.stroke();
+
+      // Cycle Header Text
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = (waveHoverIndex === i) ? '#38BDF8' : '#94A3B8';
+      ctx.textAlign = 'center';
+      ctx.fillText(`C${snap.cycle}`, x0 + stepX / 2, 14);
+
+      // Simulation Time in Nanoseconds
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748B';
+      ctx.fillText(`${snap.cycle * 10}ns`, x0 + stepX / 2, 26);
+    }
+
+    // 2. Horizontal Signal Rows
+    signals.forEach((sig, rIdx) => {
+      const yBase = topMargin + (rIdx + 1) * rowHeight;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(labelWidth + c * stepX, topMargin);
-      ctx.lineTo(labelWidth + c * stepX, height);
+      ctx.moveTo(0, yBase);
+      ctx.lineTo(totalCssWidth, yBase);
       ctx.stroke();
-    }
+    });
 
-    signals.forEach((sig, sIdx) => {
-      const yBase = topMargin + sIdx * rowHeight + 20;
-
-      // Draw Signal Name Label
-      ctx.font = 'bold 11px "JetBrains Mono", monospace';
-      ctx.fillStyle = sig.color;
-      ctx.textAlign = 'left';
-      ctx.fillText(sig.name, 10, yBase - 4);
-
-      // Baseline
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(labelWidth, yBase);
-      ctx.lineTo(width - 10, yBase);
-      ctx.stroke();
-
-      // Render History
-      ctx.strokeStyle = sig.color;
-      ctx.lineWidth = 2;
+    // 3. Signal Waveform Traces
+    signals.forEach((sig, rIdx) => {
+      const yBase = topMargin + (rIdx + 1) * rowHeight - 8;
+      const yHigh = yBase - 18;
 
       for (let i = 0; i < waveHistory.length; i++) {
         const snap = waveHistory[i];
-        const xStart = labelWidth + i * stepX;
-        const xEnd = xStart + stepX;
+        const x0 = labelWidth + i * stepX;
+        const x1 = x0 + stepX;
 
         if (sig.type === 'digital') {
-          let val = false;
-          if (sig.name === 'clk') val = snap.clk;
-          else if (sig.name === 'rst') val = snap.rst;
-          else if (sig.name === 'start') val = snap.start;
-          else if (sig.name === 'busy') val = snap.busy;
-          else if (sig.name === 'pixel_valid') val = snap.valid;
-          else if (sig.name === 'done') val = snap.done;
+          const val = getSignalValue(sig, snap) ? 1 : 0;
+          const y = (val === 1) ? yHigh : yBase;
 
-          const yVal = val ? yBase - 14 : yBase;
-
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          if (i > 0) {
-            const prevVal = getSignalValue(signals[sIdx], waveHistory[i - 1]);
-            const yPrev = prevVal ? yBase - 14 : yBase;
-            ctx.moveTo(xStart, yPrev);
-            ctx.lineTo(xStart, yVal);
-          } else {
-            ctx.moveTo(xStart, yVal);
-          }
-          ctx.lineTo(xEnd, yVal);
-          ctx.stroke();
-        } else {
-          // Bus type (e.g. coordinates or RGB)
-          let busLabel = '0';
-          if (sig.name === 'pixel_x [1:0]') busLabel = snap.valid ? String(snap.x) : '0';
-          else if (sig.name === 'pixel_y [1:0]') busLabel = snap.valid ? String(snap.y) : '0';
-          else if (sig.name === 'RGB [23:0]') busLabel = snap.valid ? snap.pixelName : '0';
 
-          const yTop = yBase - 14;
-          const yBot = yBase;
+          if (i === 0) {
+            ctx.moveTo(x0, y);
+          } else {
+            const prevVal = getSignalValue(sig, waveHistory[i - 1]) ? 1 : 0;
+            const yPrev = (prevVal === 1) ? yHigh : yBase;
+            ctx.moveTo(x0, yPrev);
+            ctx.lineTo(x0, y);
+          }
+          ctx.lineTo(x1, y);
+          ctx.stroke();
+
+          // Display 0 or 1 indicator
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.fillStyle = (val === 1) ? sig.color : '#64748B';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(val), x0 + stepX / 2, (val === 1 ? yHigh - 3 : yBase - 3));
+
+        } else if (sig.type === 'bus_x' || sig.type === 'bus_y') {
+          const isX = (sig.type === 'bus_x');
+          const val = isX ? (snap.valid ? snap.x : 0) : (snap.valid ? snap.y : 0);
+          const busLabel = isX ? `X:${val}` : `Y:${val}`;
 
           // Hexagonal bus shape
           ctx.beginPath();
-          ctx.moveTo(xStart + 3, yTop);
-          ctx.lineTo(xEnd - 3, yTop);
-          ctx.lineTo(xEnd, yTop + 7);
-          ctx.lineTo(xEnd - 3, yBot);
-          ctx.lineTo(xStart + 3, yBot);
-          ctx.lineTo(xStart, yTop + 7);
+          ctx.moveTo(x0 + 4, yBase - 9);
+          ctx.lineTo(x0 + 8, yHigh);
+          ctx.lineTo(x1 - 8, yHigh);
+          ctx.lineTo(x1 - 4, yBase - 9);
+          ctx.lineTo(x1 - 8, yBase);
+          ctx.lineTo(x0 + 8, yBase);
           ctx.closePath();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
           ctx.fill();
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
 
-          // Bus text value
-          ctx.font = '9px "JetBrains Mono", monospace';
-          ctx.fillStyle = '#E2E8F0';
+          ctx.font = 'bold 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#F8FAFC';
           ctx.textAlign = 'center';
-          ctx.fillText(busLabel, xStart + stepX / 2, yTop + 10);
+          ctx.fillText(busLabel, x0 + stepX / 2, yBase - 4);
+
+        } else if (sig.type === 'bus_rgb') {
+          const hex = snap.valid ? `#${toHex(snap.r)}${toHex(snap.g)}${toHex(snap.b)}` : '#000000';
+          const pName = snap.valid ? snap.pixelName : '—';
+
+          // Hexagonal bus shape
+          ctx.beginPath();
+          ctx.moveTo(x0 + 4, yBase - 9);
+          ctx.lineTo(x0 + 8, yHigh);
+          ctx.lineTo(x1 - 8, yHigh);
+          ctx.lineTo(x1 - 4, yBase - 9);
+          ctx.lineTo(x1 - 8, yBase);
+          ctx.lineTo(x0 + 8, yBase);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fill();
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          if (snap.valid) {
+            // Color preview chip
+            ctx.fillStyle = hex;
+            ctx.fillRect(x0 + 8, yHigh + 3, 12, 12);
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x0 + 8, yHigh + 3, 12, 12);
+
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#F8FAFC';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${hex} [${pName}]`, x0 + 24, yBase - 4);
+          } else {
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#64748B';
+            ctx.textAlign = 'center';
+            ctx.fillText('0 (IDLE)', x0 + stepX / 2, yBase - 4);
+          }
         }
       }
     });
+
+    // 4. Fixed Signal Labels Gutter
+    ctx.fillStyle = '#0B1120';
+    ctx.fillRect(0, 0, labelWidth, cssHeight);
+
+    // Gutter Divider Line
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(labelWidth, 0);
+    ctx.lineTo(labelWidth, cssHeight);
+    ctx.stroke();
+
+    // Gutter Header
+    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'left';
+    ctx.fillText('SIGNAL NAME', 14, 18);
+
+    signals.forEach((sig, rIdx) => {
+      const yBase = topMargin + (rIdx + 1) * rowHeight - 8;
+      ctx.font = 'bold 13px "JetBrains Mono", monospace';
+      ctx.fillStyle = sig.color;
+      ctx.textAlign = 'left';
+      ctx.fillText(sig.name, 14, yBase - 3);
+    });
+
+    // 5. Interactive Cursor Line & Tooltip Indicator
+    if (waveHoverIndex !== null && waveHoverIndex >= 0 && waveHoverIndex < waveHistory.length) {
+      const hx = labelWidth + waveHoverIndex * stepX + stepX / 2;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, topMargin);
+      ctx.lineTo(hx, cssHeight);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#38BDF8';
+      ctx.beginPath();
+      ctx.arc(hx, topMargin, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function getSignalValue(sig, snap) {
-    if (sig.name === 'clk') return snap.clk;
+    if (sig.name === 'clk') return snap.clk === 1;
     if (sig.name === 'rst') return snap.rst;
     if (sig.name === 'start') return snap.start;
     if (sig.name === 'busy') return snap.busy;
@@ -948,22 +1063,110 @@
       });
     }
 
+    // Waveform Mouse Hover & Inspection
+    const waveCanvas = el.waveCanvas;
+    const waveReadout = document.getElementById('waveCursorInfo');
+    if (waveCanvas) {
+      waveCanvas.addEventListener('mousemove', (e) => {
+        const rect = waveCanvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const labelWidth = 150;
+
+        if (mouseX < labelWidth) {
+          waveHoverIndex = null;
+          drawWaveforms();
+          return;
+        }
+
+        if (waveHistory.length === 0) return;
+
+        const parentWidth = (waveCanvas.parentElement ? waveCanvas.parentElement.clientWidth : 900) || 900;
+        const basePlotWidth = Math.max(500, parentWidth - labelWidth - 30);
+        const count = Math.max(8, waveHistory.length);
+        const stepX = Math.max(58, Math.round((basePlotWidth / count) * waveZoom));
+
+        const idx = Math.floor((mouseX - labelWidth) / stepX);
+        if (idx >= 0 && idx < waveHistory.length) {
+          waveHoverIndex = idx;
+          const snap = waveHistory[idx];
+          const hex = snap.valid ? `#${toHex(snap.r)}${toHex(snap.g)}${toHex(snap.b)}` : '8\'h000000';
+          const pixelInfo = snap.valid ? `<span style="background:#10B981;color:#020617;padding:0.1rem 0.4rem;border-radius:4px;font-weight:800">★ ACTIVE: ${snap.pixelName} (${snap.x},${snap.y})</span>` : '<span style="color:#64748B;">[No Emission]</span>';
+
+          if (waveReadout) {
+            waveReadout.innerHTML = `
+              <span style="color:#FFF;background:#6366F1;padding:0.15rem 0.45rem;border-radius:4px;font-weight:700">Cycle C${snap.cycle} (@${snap.cycle * 10}ns)</span>
+              <span>clk: <strong style="color:#38BDF8">${snap.clk}</strong></span>
+              <span>rst: <strong style="color:#EF4444">${snap.rst ? 1 : 0}</strong></span>
+              <span>start: <strong style="color:#A855F7">${snap.start ? 1 : 0}</strong></span>
+              <span>busy: <strong style="color:#F59E0B">${snap.busy ? 1 : 0}</strong></span>
+              <span>valid: <strong style="color:#22C55E">${snap.valid ? 1 : 0}</strong></span>
+              <span>coords: <strong style="color:#60A5FA">(X=${snap.valid ? snap.x : 0}, Y=${snap.valid ? snap.y : 0})</strong></span>
+              <span>RGB: <strong style="color:#EC4899">${hex}</strong></span>
+              ${pixelInfo}
+            `;
+          }
+          drawWaveforms();
+        }
+      });
+
+      waveCanvas.addEventListener('mouseleave', () => {
+        waveHoverIndex = null;
+        if (waveReadout) {
+          waveReadout.innerHTML = `<span style="color:#64748B;">Move cursor over waveform to inspect cycle-accurate signal states</span>`;
+        }
+        drawWaveforms();
+      });
+    }
+
+    // Waveform Controls (Zoom / Fit / Reset)
+    const btnZoomIn = document.getElementById('waveZoomIn');
+    const btnZoomOut = document.getElementById('waveZoomOut');
+    const btnFit = document.getElementById('waveFit');
+    const btnReset = document.getElementById('waveReset');
+    const badgeZoom = document.getElementById('waveZoomLevel');
+
+    function updateZoomBadge() {
+      if (badgeZoom) badgeZoom.textContent = `Zoom: ${Math.round(waveZoom * 100)}%`;
+    }
+
+    if (btnZoomIn) {
+      btnZoomIn.addEventListener('click', () => {
+        waveZoom = Math.min(2.5, +(waveZoom + 0.25).toFixed(2));
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnZoomOut) {
+      btnZoomOut.addEventListener('click', () => {
+        waveZoom = Math.max(0.6, +(waveZoom - 0.25).toFixed(2));
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnFit) {
+      btnFit.addEventListener('click', () => {
+        waveZoom = 1.0;
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        waveZoom = 1.0;
+        updateZoomBadge();
+        drawWaveforms();
+      });
+    }
+
     // Window resize waveform redraw
     window.addEventListener('resize', () => {
-      if (el.waveCanvas) {
-        el.waveCanvas.width = el.waveCanvas.parentElement.clientWidth || 800;
-        drawWaveforms();
-      }
+      drawWaveforms();
     });
   }
 
   // Initialize Page
   document.addEventListener('DOMContentLoaded', () => {
     initEvents();
-    if (el.waveCanvas) {
-      el.waveCanvas.width = el.waveCanvas.parentElement.clientWidth || 800;
-      el.waveCanvas.height = 290;
-    }
     applyPattern('four-color');
     selectPixel(0);
     resetSimulation();
