@@ -267,10 +267,10 @@ endmodule`;
       blue_in: 0
     },
     registers: {
-      pixel_valid_out: 0,
+      pixel_valid_out: 1,
       pixel_x_out: 0,
       pixel_y_out: 0,
-      red_out: 0,
+      red_out: 255,
       green_out: 0,
       blue_out: 0
     },
@@ -362,12 +362,20 @@ endmodule`;
     state.cycle = 0;
     state.inputs.clk = 0;
     state.inputs.rst = 0;
-    state.registers.pixel_valid_out = 0;
+    state.inputs.pixel_valid_in = 1;
+    state.inputs.pixel_x_in = 0;
+    state.inputs.pixel_y_in = 0;
+    state.inputs.red_in = 255;
+    state.inputs.green_in = 0;
+    state.inputs.blue_in = 0;
+
+    state.registers.pixel_valid_out = 1;
     state.registers.pixel_x_out = 0;
     state.registers.pixel_y_out = 0;
-    state.registers.red_out = 0;
+    state.registers.red_out = 255;
     state.registers.green_out = 0;
     state.registers.blue_out = 0;
+
     state.history = [];
     waveHoverIndex = null;
 
@@ -376,25 +384,28 @@ endmodule`;
       cycle: 0,
       clk: 0,
       rst: 0,
-      valid_in: state.inputs.pixel_valid_in,
-      x_in: state.inputs.pixel_x_in,
-      y_in: state.inputs.pixel_y_in,
-      r_in: state.inputs.red_in,
-      g_in: state.inputs.green_in,
-      b_in: state.inputs.blue_in,
-      valid_out: 0,
+      valid_in: 1,
+      x_in: 0,
+      y_in: 0,
+      r_in: 255,
+      g_in: 0,
+      b_in: 0,
+      valid_out: 1,
       x_out: 0,
       y_out: 0,
-      r_out: 0,
+      r_out: 255,
       g_out: 0,
       b_out: 0
     });
 
     if (state.timer) {
       clearInterval(state.timer);
+      state.timer = null;
       state.running = false;
       const btn = document.getElementById('btnRunAuto');
       if (btn) btn.innerHTML = '▶ Auto-Clock';
+      const btnQ = document.getElementById('btnQuickAuto');
+      if (btnQ) btnQ.innerHTML = '▶ Auto-Clock';
     }
 
     updateUI();
@@ -459,101 +470,129 @@ endmodule`;
     const inp = state.inputs;
     const reg = state.registers;
 
-    // Slider badges
-    const rBadge = document.getElementById('badgeRed');
-    const gBadge = document.getElementById('badgeGreen');
-    const bBadge = document.getElementById('badgeBlue');
-    if (rBadge) rBadge.textContent = inp.red_in;
-    if (gBadge) gBadge.textContent = inp.green_in;
-    if (bBadge) bBadge.textContent = inp.blue_in;
+    const inHex = toHexColor(inp.red_in, inp.green_in, inp.blue_in);
+    const outHex = toHexColor(reg.red_out, reg.green_out, reg.blue_out);
 
-    // Coordinate inputs
+    // 1. Slider value displays
+    const rVal = document.getElementById('valRed');
+    const gVal = document.getElementById('valGreen');
+    const bVal = document.getElementById('valBlue');
+    if (rVal) rVal.textContent = inp.red_in;
+    if (gVal) gVal.textContent = inp.green_in;
+    if (bVal) bVal.textContent = inp.blue_in;
+
+    // Sliders position synchronization
+    const sR = document.getElementById('sliderRed');
+    const sG = document.getElementById('sliderGreen');
+    const sB = document.getElementById('sliderBlue');
+    if (sR && parseInt(sR.value, 10) !== inp.red_in) sR.value = inp.red_in;
+    if (sG && parseInt(sG.value, 10) !== inp.green_in) sG.value = inp.green_in;
+    if (sB && parseInt(sB.value, 10) !== inp.blue_in) sB.value = inp.blue_in;
+
+    // 2. Coordinate inputs
     const inX = document.getElementById('inputCoordX');
     const inY = document.getElementById('inputCoordY');
-    if (inX && inX.value !== String(inp.pixel_x_in)) inX.value = inp.pixel_x_in;
-    if (inY && inY.value !== String(inp.pixel_y_in)) inY.value = inp.pixel_y_in;
+    if (inX && parseInt(inX.value, 10) !== inp.pixel_x_in) inX.value = inp.pixel_x_in;
+    if (inY && parseInt(inY.value, 10) !== inp.pixel_y_in) inY.value = inp.pixel_y_in;
 
-    // Valid and Reset checkboxes
+    // 3. Valid and Reset checkboxes
     const chkValid = document.getElementById('chkValidIn');
     const chkRst = document.getElementById('chkRst');
     if (chkValid) chkValid.checked = (inp.pixel_valid_in === 1);
     if (chkRst) chkRst.checked = (inp.rst === 1);
 
-    // Active simulated pixel color
-    const hexColor = toHexColor(reg.red_out, reg.green_out, reg.blue_out);
-    const pixelBox = document.getElementById('simulatedPixelDisplay');
+    // 4. Section 2: Mathematical Breakdown
+    const mRDec = document.getElementById('mathRedDec');
+    const mGDec = document.getElementById('mathGreenDec');
+    const mBDec = document.getElementById('mathBlueDec');
+    const mRBin = document.getElementById('mathRedBin');
+    const mGBin = document.getElementById('mathGreenBin');
+    const mBBin = document.getElementById('mathBlueBin');
+    const mDot  = document.getElementById('mathColorDot');
+    const mHex  = document.getElementById('mathResultHex');
+
+    if (mRDec) mRDec.textContent = inp.red_in;
+    if (mGDec) mGDec.textContent = inp.green_in;
+    if (mBDec) mBDec.textContent = inp.blue_in;
+    if (mRBin) mRBin.textContent = toBinary8(inp.red_in);
+    if (mGBin) mGBin.textContent = toBinary8(inp.green_in);
+    if (mBBin) mBBin.textContent = toBinary8(inp.blue_in);
+    if (mDot)  mDot.style.backgroundColor = inHex;
+    if (mHex)  mHex.textContent = inHex;
+
+    // 5. Section 3: Magnified Pixel Display & Telemetry
+    // Immediate responsive color representation for interactive learning
+    const pixelBox = document.getElementById('magnifiedPixel');
+    const activeColor = (inp.rst === 1) ? '#000000' : inHex;
     if (pixelBox) {
-      pixelBox.style.backgroundColor = hexColor;
-      pixelBox.style.boxShadow = `0 12px 36px ${hexColor}55`;
+      pixelBox.style.backgroundColor = activeColor;
+      pixelBox.style.boxShadow = `0 12px 36px ${activeColor}55`;
     }
 
-    // Magnified pixel readout overlays
-    const elHex = document.getElementById('readoutHex');
-    const elRgb = document.getElementById('readoutRgb');
-    const elCoord = document.getElementById('readoutCoords');
-    const elStatus = document.getElementById('readoutStatus');
+    const tCoords = document.getElementById('telemCoords');
+    const tStatus = document.getElementById('telemStatus');
+    const tDecimal = document.getElementById('telemDecimal');
+    const tHex = document.getElementById('telemHex');
+    const tBinary = document.getElementById('telemBinary');
 
-    if (elHex) elHex.textContent = hexColor;
-    if (elRgb) elRgb.textContent = `RGB(${reg.red_out}, ${reg.green_out}, ${reg.blue_out})`;
-    if (elCoord) elCoord.textContent = `(X=${reg.pixel_x_out}, Y=${reg.pixel_y_out})`;
-    if (elStatus) {
-      if (reg.pixel_valid_out === 1) {
-        elStatus.textContent = 'ACTIVE VALID';
-        elStatus.style.background = 'rgba(16, 185, 129, 0.2)';
-        elStatus.style.color = '#10B981';
+    if (tCoords) tCoords.textContent = `(${inp.pixel_x_in}, ${inp.pixel_y_in})`;
+    if (tStatus) {
+      if (inp.rst === 1) {
+        tStatus.textContent = '⚠ RESET ASSERTED';
+        tStatus.style.color = '#EF4444';
+      } else if (inp.pixel_valid_in === 1) {
+        tStatus.textContent = '● VALID (Active)';
+        tStatus.style.color = '#10B981';
       } else {
-        elStatus.textContent = 'HELD REGISTER';
-        elStatus.style.background = 'rgba(148, 163, 184, 0.15)';
-        elStatus.style.color = '#94A3B8';
+        tStatus.textContent = '○ INACTIVE (valid_in=0)';
+        tStatus.style.color = '#94A3B8';
       }
     }
+    if (tDecimal) tDecimal.textContent = (inp.rst === 1) ? 'rgb(0, 0, 0)' : `rgb(${inp.red_in}, ${inp.green_in}, ${inp.blue_in})`;
+    if (tHex) tHex.textContent = activeColor;
+    if (tBinary) tBinary.textContent = (inp.rst === 1) ? '00000000_00000000_00000000' : `${toBinary8(inp.red_in)}_${toBinary8(inp.green_in)}_${toBinary8(inp.blue_in)}`;
 
-    // Binary Bus Bit Display
-    const elBinR = document.getElementById('binRed');
-    const elBinG = document.getElementById('binGreen');
-    const elBinB = document.getElementById('binBlue');
-    if (elBinR) elBinR.textContent = toBinary8(reg.red_out);
-    if (elBinG) elBinG.textContent = toBinary8(reg.green_out);
-    if (elBinB) elBinB.textContent = toBinary8(reg.blue_out);
-
-    // Coordinate Binary Display
-    const elBinX = document.getElementById('binCoordX');
-    const elBinY = document.getElementById('binCoordY');
-    if (elBinX) elBinX.textContent = toBinary10(reg.pixel_x_out);
-    if (elBinY) elBinY.textContent = toBinary10(reg.pixel_y_out);
-
-    // Clock indicator and cycle count
+    // 6. Clock indicator and cycle count
     const ind = document.getElementById('clkIndicator');
     if (ind) ind.classList.toggle('active', inp.clk === 1);
     const cyc = document.getElementById('simCycleCount');
     if (cyc) cyc.textContent = `Cycle: ${state.cycle}`;
 
-    // Signal Probe Table
-    document.getElementById('sigClk').textContent = inp.clk;
-    document.getElementById('sigRst').textContent = inp.rst;
-    document.getElementById('sigValidIn').textContent = inp.pixel_valid_in;
-    document.getElementById('sigCoordIn').textContent = `(${inp.pixel_x_in}, ${inp.pixel_y_in})`;
-    document.getElementById('sigRgbIn').textContent = `${toHexColor(inp.red_in, inp.green_in, inp.blue_in)} (${inp.red_in},${inp.green_in},${inp.blue_in})`;
+    // 7. Signal Probe Table
+    const elClk = document.getElementById('sigClk');
+    const elRst = document.getElementById('sigRst');
+    const elValIn = document.getElementById('sigValidIn');
+    const elCoordIn = document.getElementById('sigCoordIn');
+    const elRgbIn = document.getElementById('sigRgbIn');
+    const elValOut = document.getElementById('sigValidOut');
+    const elCoordOut = document.getElementById('sigCoordOut');
+    const elRgbOut = document.getElementById('sigRgbOut');
 
-    document.getElementById('sigValidOut').textContent = reg.pixel_valid_out;
-    document.getElementById('sigCoordOut').textContent = `(${reg.pixel_x_out}, ${reg.pixel_y_out})`;
-    document.getElementById('sigRgbOut').textContent = `${hexColor} (${reg.red_out},${reg.green_out},${reg.blue_out})`;
+    if (elClk) elClk.textContent = inp.clk;
+    if (elRst) elRst.textContent = inp.rst;
+    if (elValIn) elValIn.textContent = inp.pixel_valid_in;
+    if (elCoordIn) elCoordIn.textContent = `(${inp.pixel_x_in}, ${inp.pixel_y_in})`;
+    if (elRgbIn) elRgbIn.innerHTML = `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px;background:${inHex};border:1px solid rgba(0,0,0,0.25)"></span>${inHex} (${inp.red_in},${inp.green_in},${inp.blue_in})`;
 
-    // Block Diagram live signals
+    if (elValOut) elValOut.textContent = reg.pixel_valid_out;
+    if (elCoordOut) elCoordOut.textContent = `(${reg.pixel_x_out}, ${reg.pixel_y_out})`;
+    if (elRgbOut) elRgbOut.innerHTML = `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px;background:${outHex};border:1px solid rgba(0,0,0,0.25)"></span>${outHex} (${reg.red_out},${reg.green_out},${reg.blue_out})`;
+
+    // 8. Block Diagram SVG signals (guarded)
     const svgInRgb = document.getElementById('svgInRgb');
     if (svgInRgb) svgInRgb.textContent = `${inp.red_in},${inp.green_in},${inp.blue_in}`;
     const svgInCoords = document.getElementById('svgInCoords');
-    if (svgInCoords) svgInCoords.textContent = `${inp.pixel_x_in},${inp.pixel_y_in}`;
+    if (svgInCoords) svgInCoords.textContent = `(${inp.pixel_x_in},${inp.pixel_y_in})`;
     const svgInValid = document.getElementById('svgInValid');
     if (svgInValid) svgInValid.textContent = `valid=${inp.pixel_valid_in}`;
     const svgOutRgb = document.getElementById('svgOutRgb');
     if (svgOutRgb) svgOutRgb.textContent = `${reg.red_out},${reg.green_out},${reg.blue_out}`;
     const svgOutCoords = document.getElementById('svgOutCoords');
-    if (svgOutCoords) svgOutCoords.textContent = `${reg.pixel_x_out},${reg.pixel_y_out}`;
+    if (svgOutCoords) svgOutCoords.textContent = `(${reg.pixel_x_out},${reg.pixel_y_out})`;
     const svgOutValid = document.getElementById('svgOutValid');
     if (svgOutValid) svgOutValid.textContent = `valid=${reg.pixel_valid_out}`;
     const svgPixelPreview = document.getElementById('svgPixelPreview');
-    if (svgPixelPreview) svgPixelPreview.setAttribute('fill', hexColor);
+    if (svgPixelPreview) svgPixelPreview.setAttribute('fill', outHex);
   }
 
   // --- High-DPI Digital Waveform Engine ---
@@ -661,10 +700,27 @@ endmodule`;
         const x0 = labelWidth + i * stepX;
         const x1 = x0 + stepX;
 
-        if (sig.type === 'digital') {
+        if (sig.name === 'clk') {
+          const xMid = x0 + stepX / 2;
+          ctx.strokeStyle = sig.color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x0, yBase);
+          ctx.lineTo(x0, yHigh);
+          ctx.lineTo(xMid, yHigh);
+          ctx.lineTo(xMid, yBase);
+          ctx.lineTo(x1, yBase);
+          ctx.stroke();
+
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = sig.color;
+          ctx.textAlign = 'center';
+          ctx.fillText('1', x0 + stepX / 4, yHigh - 3);
+          ctx.fillText('0', x0 + 3 * stepX / 4, yBase - 3);
+
+        } else if (sig.type === 'digital') {
           let val = 0;
-          if (sig.name === 'clk') val = (i % 2 === 0 ? 0 : 1);
-          else if (sig.name === 'rst') val = h.rst;
+          if (sig.name === 'rst') val = h.rst;
           else if (sig.name === 'valid_in') val = h.valid_in;
           else if (sig.name === 'valid_out') val = h.valid_out;
 
@@ -679,8 +735,7 @@ endmodule`;
           } else {
             let prevVal = 0;
             const ph = history[i - 1];
-            if (sig.name === 'clk') prevVal = ((i - 1) % 2 === 0 ? 0 : 1);
-            else if (sig.name === 'rst') prevVal = ph.rst;
+            if (sig.name === 'rst') prevVal = ph.rst;
             else if (sig.name === 'valid_in') prevVal = ph.valid_in;
             else if (sig.name === 'valid_out') prevVal = ph.valid_out;
 
@@ -961,18 +1016,29 @@ endmodule`;
     const btnStep = document.getElementById('btnStepClock');
     if (btnStep) btnStep.addEventListener('click', stepClockCycle);
 
-    const btnRunAuto = document.getElementById('btnRunAuto');
-    if (btnRunAuto) {
-      btnRunAuto.addEventListener('click', () => {
-        state.running = !state.running;
-        btnRunAuto.innerHTML = state.running ? '⏸ Pause Simulation' : '▶ Auto-Clock';
-        if (state.running) {
-          state.timer = setInterval(stepClockCycle, 600);
-        } else {
-          clearInterval(state.timer);
-        }
-      });
+    const btnQuickStep = document.getElementById('btnQuickStep');
+    if (btnQuickStep) btnQuickStep.addEventListener('click', stepClockCycle);
+
+    function toggleAutoClock() {
+      state.running = !state.running;
+      const text = state.running ? '⏸ Pause Simulation' : '▶ Auto-Clock';
+      const b1 = document.getElementById('btnRunAuto');
+      const b2 = document.getElementById('btnQuickAuto');
+      if (b1) b1.innerHTML = text;
+      if (b2) b2.innerHTML = text;
+      if (state.running) {
+        state.timer = setInterval(stepClockCycle, 600);
+      } else if (state.timer) {
+        clearInterval(state.timer);
+        state.timer = null;
+      }
     }
+
+    const btnRunAuto = document.getElementById('btnRunAuto');
+    if (btnRunAuto) btnRunAuto.addEventListener('click', toggleAutoClock);
+
+    const btnQuickAuto = document.getElementById('btnQuickAuto');
+    if (btnQuickAuto) btnQuickAuto.addEventListener('click', toggleAutoClock);
 
     const btnResetSim = document.getElementById('btnResetSim');
     if (btnResetSim) btnResetSim.addEventListener('click', resetExperiment);
@@ -1057,6 +1123,9 @@ endmodule`;
 
     setupEventListeners();
     resetExperiment();
+
+    window.addEventListener('resize', drawWaveforms);
+    window.addEventListener('ecx-theme-change', drawWaveforms);
   });
 
 })();
