@@ -519,12 +519,73 @@
     });
   }
 
-  // Initialize
+  // Initialize with content-index.min.json and graceful fallback
   async function init() {
     try {
-      const resp = await fetch('/assets/ecrionix-catalog.json');
-      if (!resp.ok) throw new Error('Catalog HTTP error ' + resp.status);
-      catalogData = await resp.json();
+      let rawData = null;
+      try {
+        const resp = await fetch('/assets/content-index.min.json');
+        if (resp.ok) {
+          rawData = await resp.json();
+        }
+      } catch (e) {
+        console.warn('content-index.min.json fetch failed, attempting fallback...', e);
+      }
+
+      // Fallback to legacy catalog if primary index unavailable
+      if (!rawData || !Array.isArray(rawData) || rawData.length === 0) {
+        const fallbackResp = await fetch('/assets/ecrionix-catalog.json');
+        if (!fallbackResp.ok) throw new Error('Catalog fallback HTTP error ' + fallbackResp.status);
+        rawData = await fallbackResp.json();
+      }
+
+      // Normalize items from unified Five-Pillar schema to explorer model
+      catalogData = rawData.map(function (item, idx) {
+        if (item.pillar && !item.category) {
+          const mappedCat = (function (p, d) {
+            d = d || '';
+            if (p === 'PRACTICE') {
+              if (d === 'Verilog Practice') return 'RTL Design';
+              return 'Labs & Experiments';
+            }
+            if (p === 'BUILD') return 'Projects & Implementations';
+            if (p === 'RESOURCES') return 'Interview Preparation';
+            if (p === 'EXPLORE') return 'Semiconductor Fundamentals';
+            if (d.includes('RTL') || d.includes('Verilog') || d.includes('CDC')) return 'RTL Design';
+            if (d.includes('Physical') || d.includes('STA')) return 'Physical Design (PD)';
+            if (d.includes('Verification') || d.includes('DFT') || d.includes('UVM')) return 'Verification & Validation';
+            if (d.includes('Digital')) return 'Digital Electronics';
+            return 'Courses & Paths';
+          })(item.pillar, item.discipline);
+
+          const mappedType = (function (t, p) {
+            t = t || '';
+            if (t.includes('Problem') || t.includes('Kata')) return 'Practice Kata';
+            if (t.includes('Lab')) return 'Interactive Lab';
+            if (t.includes('Simulator') || t.includes('Tool') || t.includes('Calculator')) return 'Simulator / Tool';
+            if (t.includes('Project')) return 'Project / Capstone';
+            if (t.includes('Lesson')) return 'Course Lesson';
+            if (t.includes('Interview')) return 'Interview Prep';
+            if (t.includes('Hub') || t.includes('Path')) return 'Learning Path';
+            return 'Tutorial';
+          })(item.type, item.pillar);
+
+          return {
+            id: item.id || (idx + 1),
+            title: item.title || '',
+            url: item.url || '',
+            category: mappedCat,
+            subcategory: item.discipline || mappedCat,
+            type: mappedType,
+            difficulty: item.level || 'Intermediate',
+            desc: item.desc || (item.discipline ? item.discipline + ' — ' + item.title : item.title),
+            tags: [item.pillar, item.discipline, item.type].filter(Boolean),
+            pillar: item.pillar,
+            discipline: item.discipline
+          };
+        }
+        return item;
+      });
 
       // Read URL parameters
       readUrlParams();
