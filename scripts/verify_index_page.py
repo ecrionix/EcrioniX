@@ -4,32 +4,36 @@ with open('index.html', 'r', encoding='utf-8') as f:
     html = f.read()
 
 print("=" * 60)
-print("ECRIONIX HOMEPAGE ASSERTIONS")
+print("ECRIONIX HOMEPAGE ASSERTIONS (AD-FREE & UI/UX)")
 print("=" * 60)
 
-# 1. AdSense
-assert "ca-pub-6672302762343789" in html, "[FAIL] Google AdSense ID missing"
-print("[PASS] Google AdSense publisher ID present in <head>")
+# 1. Ad-Free Assertions
+assert "id=\"ea-content\"" not in html, "[FAIL] EthicalAds stickybox unit must be absent on ad-free homepage"
+assert "id=\"page-content-ad\"" not in html, "[FAIL] EthicalAds in-content unit must be absent on ad-free homepage"
+assert "data-no-ad=\"true\"" in html, "[FAIL] data-no-ad attribute missing on ad-free homepage"
+print("[PASS] Homepage is verified 100% Ad-Free (zero ad units, data-no-ad enabled)")
 
-# 2. EthicalAds
-assert "ethicalads.min.js" in html, "[FAIL] EthicalAds script missing"
-assert 'data-ea-publisher="ecrionixorg"' in html, "[FAIL] EthicalAds publisher missing"
-print("[PASS] EthicalAds client script and publisher units present")
-
-# 3. GA4
+# 2. GA4 Analytics
 assert "G-XXZS8C1FLY" in html, "[FAIL] GA4 ID missing"
 print("[PASS] Google Analytics GA4 (G-XXZS8C1FLY) present in <head>")
 
-# 4. Canonical & Theme
+# 3. Canonical & Theme
 assert '<link rel="canonical" href="https://ecrionix.org/">' in html, "[FAIL] Canonical missing"
 assert 'data-theme="light"' in html, "[FAIL] Light theme default missing"
 print("[PASS] Canonical URL and Light theme default present")
 
-# 5. Global Nav
+# 4. Global Nav
 assert '<header class="ecx-nav-header">' in html, "[FAIL] Global header missing"
 assert '/assets/global-nav.js' in html, "[FAIL] global-nav.js missing"
 assert '/assets/global-nav.css' in html, "[FAIL] global-nav.css missing"
 print("[PASS] Global Five-Pillar navigation integration present")
+
+# 5. Interactive Teaser & Autocomplete
+assert 'id="homeSearchDropdown"' in html, "[FAIL] Instant search dropdown missing"
+assert 'id="teaserCode"' in html, "[FAIL] Interactive Verilog teaser code viewer missing"
+assert 'id="teaserWave"' in html, "[FAIL] Interactive waveform display missing"
+assert '/assets/home-page.js' in html, "[FAIL] home-page.js missing"
+print("[PASS] Instant search autocomplete and interactive Verilog teaser present")
 
 # 6. Verify all links inside index.html resolve to existing physical files
 hrefs = re.findall(r'href=["\']([^"\']+)["\']', html)
