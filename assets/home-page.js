@@ -851,6 +851,26 @@ Gate Counts: 1 XOR2, 1 AND2 | Dynamic Power: 0.42 uW`
     }
   });
 
+  // Open in full Verilog Simulator and sync user code
+  window.openFullVerilogSimulator = function (event) {
+    try {
+      var ta = document.getElementById('homeVerilog');
+      var sel = document.getElementById('homeExSelect');
+      var code = ta ? ta.value : '';
+      if (code && code.trim()) {
+        localStorage.setItem('ecrionix_verilog_autosave', JSON.stringify({
+          files: [
+            { name: (sel ? sel.value : 'design') + '_tb.v', code: code, type: 'tb' }
+          ],
+          activeFile: 0,
+          timestamp: Date.now()
+        }));
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
   // Backward compatibility alias for any existing caller
   window.selectTeaserCircuit = function (k) { window.loadHomeVerilogExample(k); };
   window.runTeaserSimulation = function () { window.runHomeVerilog(); };

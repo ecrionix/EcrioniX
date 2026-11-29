@@ -174,11 +174,18 @@
 
           <div class="ecx-col">
             <div class="ecx-col-header">Simulators &amp; Tools</div>
+            <a href="/tools/verilog-simulator/" class="ecx-card-link" role="menuitem">
+              <span class="ecx-card-icon">⚡</span>
+              <div class="ecx-card-content">
+                <span class="ecx-card-title">Verilog Simulator</span>
+                <span class="ecx-card-desc">Online IDE &amp; VCD waveforms</span>
+              </div>
+            </a>
             <a href="/tools/" class="ecx-card-link" role="menuitem">
               <span class="ecx-card-icon">🔧</span>
               <div class="ecx-card-content">
-                <span class="ecx-card-title">Simulators &amp; Tools</span>
-                <span class="ecx-card-desc">Online Verilog, K-Map &amp; Timing</span>
+                <span class="ecx-card-title">All Engineering Tools</span>
+                <span class="ecx-card-desc">30+ calculators, K-Map &amp; timing</span>
               </div>
             </a>
             <a href="/lab/" class="ecx-card-link" role="menuitem">
@@ -429,11 +436,12 @@
           <span class="ecx-accordion-icon">▼</span>
         </button>
         <div class="ecx-accordion-body">
-          <a href="/problems/" class="ecx-drawer-link">⚡ Verilog Practice Judge (247 Problems)</a>
+          <a href="/tools/verilog-simulator/" class="ecx-drawer-link">⚡ Online Verilog Simulator</a>
+          <a href="/problems/" class="ecx-drawer-link">💻 Verilog Practice Judge (247 Problems)</a>
           <a href="/weekly-challenge/" class="ecx-drawer-link">🏆 Weekly Circuit Challenge</a>
-          <a href="/tools/" class="ecx-drawer-link">🔧 Simulators &amp; Tools</a>
+          <a href="/tools/" class="ecx-drawer-link">🔧 Simulators &amp; Tools (30+)</a>
           <a href="/labs/" class="ecx-drawer-link">🔬 Interactive Labs (3D Silicon)</a>
-          <a href="/lab/" class="ecx-drawer-link">💻 RISC-V Assembly Simulator</a>
+          <a href="/lab/" class="ecx-drawer-link">📟 RISC-V Assembly Simulator</a>
         </div>
       </div>
 
