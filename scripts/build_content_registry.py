@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """
-Build Unified Content Registry & Minified Index for EcrioniX (Stage 2)
-Source of Truth: ECRIONIX_URL_MIGRATION_MATRIX.csv (1,157 pages)
-Enriched from:
-  - Physical HTML files (<title>, <meta description>, <canonical>)
-  - assets/ecrionix-catalog.json
-  - assets/learning-paths-data.js
-  - assets/problems-catalog.js (extracts problem metadata, NEVER solutions)
-Generates:
-  - assets/content-registry.json
-  - assets/content-index.min.json
-  - assets/registry/*.json (discipline and pillar chunks)
+Build Unified Content Registry & Minified Index for EcrioniX (Stage 2 - Patched)
+Enforces:
+  1. robots.txt parsing & matrix action checks for accurate seo.indexable booleans.
+  2. All 1,157 items in assets/content-registry.json.
+  3. assets/content-index.min.json strictly < 200 KB (contains ONLY indexable items, brand suffix stripped).
+  4. Discipline/pillar chunks in assets/registry/ (with zero plaintext solutions).
 """
 
 import os
@@ -23,9 +18,70 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 MATRIX_CSV = os.path.join(ROOT_DIR, 'ECRIONIX_URL_MIGRATION_MATRIX.csv')
 CATALOG_JSON = os.path.join(ROOT_DIR, 'assets', 'ecrionix-catalog.json')
 PROBLEMS_JS = os.path.join(ROOT_DIR, 'assets', 'problems-catalog.js')
+ROBOTS_TXT = os.path.join(ROOT_DIR, 'robots.txt')
 REGISTRY_DIR = os.path.join(ROOT_DIR, 'assets', 'registry')
 
 os.makedirs(REGISTRY_DIR, exist_ok=True)
+
+DISC_MAP = {
+    'Static Timing Analysis': 'STA',
+    'Clock Domain Crossing': 'CDC',
+    'RTL Design': 'RTL',
+    'Verilog HDL': 'Verilog',
+    'SystemVerilog': 'SV',
+    'Digital Electronics': 'Digital',
+    'Physical Design': 'PD',
+    'Design for Testability': 'DFT',
+    'Functional Verification & UVM': 'UVM',
+    'AI Chip Architecture': 'AI Hardware',
+    'ASIC Design Flow': 'ASIC Flow',
+    'ARM Architecture': 'ARM',
+    'Chiplets & Packaging': 'Chiplets',
+    'High-Speed Interconnects': 'Interconnects',
+    'Semiconductor Physics': 'Semiconductors',
+    'Memory Technologies': 'Memory',
+    'Verilog Practice': 'Practice',
+    'Engineering Utilities': 'Tools',
+    'Interactive Labs': 'Labs',
+    'Processor Design': 'Processor',
+    'FPGA Design': 'FPGA',
+    'AI Hardware': 'AI Hardware',
+    'Engineering Projects': 'Projects',
+    'Interview Preparation': 'Interview',
+    'Academic Syllabus': 'Syllabus',
+    'Engineering Documentation': 'Docs',
+    'General Semiconductor': 'Semis',
+    'Platform': 'Platform',
+    'Homepage': 'Home'
+}
+
+TYPE_MAP = {
+    'Course Lesson': 'Lesson',
+    'Course Hub': 'Hub',
+    'Coding Problem': 'Problem',
+    'Problem Hub': 'Hub',
+    'Interactive Lab': 'Lab',
+    'Engineering Tool': 'Tool',
+    'Hardware Simulator': 'Simulator',
+    '3D Silicon Explorer': '3D Lab',
+    'Guided Project Lesson': 'Project',
+    'Guided Project Hub': 'Hub',
+    'Hardware Project': 'Project',
+    'Project Walkthrough': 'Project',
+    'Interview Question Bank': 'Interview',
+    'Curriculum Reference': 'Syllabus',
+    'Technical Lesson': 'Lesson',
+    'Discipline Hub': 'Hub',
+    'Technical Article': 'Article',
+    'Architecture Deep Dive': 'Deep Dive',
+    'Technology Deep Dive': 'Deep Dive',
+    'Memory Deep Dive': 'Deep Dive',
+    'Protocol Deep Dive': 'Deep Dive',
+    'Information Page': 'Info',
+    'Legal / Governance': 'Legal',
+    'Institutional Portal': 'Portal',
+    'Homepage': 'Home'
+}
 
 def clean_text(t):
     if not t:
@@ -34,6 +90,24 @@ def clean_text(t):
     t = re.sub(r'<[^>]+>', ' ', t)
     t = re.sub(r'\s+', ' ', t).strip()
     return t
+
+def strip_brand_suffix(title):
+    if not title:
+        return ''
+    cleaned = re.sub(r'\s*([|–—\-]\s*)?EcrioniX.*$', '', title, flags=re.IGNORECASE).strip()
+    return cleaned if cleaned else title
+
+def parse_robots_disallow():
+    disallows = []
+    if os.path.exists(ROBOTS_TXT):
+        with open(ROBOTS_TXT, 'r', encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                line = line.strip()
+                if line.lower().startswith('disallow:'):
+                    rule = line.split(':', 1)[1].strip()
+                    if rule:
+                        disallows.append(rule)
+    return disallows
 
 def extract_html_metadata(full_path):
     title = ''
@@ -62,7 +136,6 @@ def extract_html_metadata(full_path):
     return title, meta_desc, canonical
 
 def parse_problems_metadata():
-    """Extract problem metadata without solution code."""
     problems_map = {}
     if not os.path.exists(PROBLEMS_JS):
         return problems_map
@@ -70,7 +143,6 @@ def parse_problems_metadata():
     with open(PROBLEMS_JS, 'r', encoding='utf-8', errors='ignore') as f:
         content = f.read()
 
-    # Split roughly by problem boundaries
     blocks = re.split(r'\{\s*[\'"]slug[\'"]\s*:', content)
     for b in blocks[1:]:
         s_m = re.match(r'^\s*[\'"]([^\'"]+)[\'"]', b)
@@ -104,7 +176,6 @@ def parse_problems_metadata():
     return problems_map
 
 def generate_unique_id(pillar, discipline, url, seen_ids):
-    # Derive a clean kebab slug from URL
     u_clean = url.strip('/').replace('/', '-')
     if not u_clean:
         u_clean = 'home'
@@ -119,7 +190,6 @@ def generate_unique_id(pillar, discipline, url, seen_ids):
     }
     p_pref = pillar_prefix_map.get(pillar, 'gen')
     base_id = f"{p_pref}-{u_clean}"
-    # shorten if overly long
     base_id = re.sub(r'--+', '-', base_id)
     base_id = re.sub(r'[^a-zA-Z0-9_-]', '', base_id).lower()
 
@@ -133,10 +203,12 @@ def generate_unique_id(pillar, discipline, url, seen_ids):
 
 def main():
     print("=" * 70)
-    print("BUILDING UNIFIED CONTENT REGISTRY & DISCIPLINE CHUNKS (STAGE 2)")
+    print("BUILDING UNIFIED CONTENT REGISTRY & OPTIMIZED INDEX (STAGE 2 PATCHED)")
     print("=" * 70)
 
-    # 1. Load legacy catalog for fallback metadata
+    robots_disallows = parse_robots_disallow()
+    print(f"[INFO] Loaded {len(robots_disallows)} disallow rules from robots.txt")
+
     legacy_catalog = {}
     if os.path.exists(CATALOG_JSON):
         try:
@@ -150,11 +222,9 @@ def main():
         except Exception as e:
             print(f"[WARN] Error loading legacy catalog: {e}")
 
-    # 2. Load problems metadata (NO solutions!)
     problems_meta = parse_problems_metadata()
     print(f"[INFO] Loaded metadata for {len(problems_meta)} coding problems from assets/problems-catalog.js")
 
-    # 3. Read ECRIONIX_URL_MIGRATION_MATRIX.csv
     if not os.path.exists(MATRIX_CSV):
         print(f"[FAIL] Missing migration matrix: {MATRIX_CSV}")
         sys.exit(1)
@@ -173,7 +243,6 @@ def main():
     full_registry_items = []
     compact_index_items = []
 
-    # Discipline chunk containers
     chunks = {
         'learn-sta': [],
         'learn-cdc': [],
@@ -193,7 +262,10 @@ def main():
         'resources': []
     }
 
-    for row in matrix_rows:
+    indexable_count = 0
+    non_indexable_count = 0
+
+    for idx, row in enumerate(matrix_rows, start=1):
         rel_p = row['file_path']
         url = row['current_url']
         pillar = row['pillar']
@@ -210,38 +282,47 @@ def main():
         full_html_p = os.path.join(ROOT_DIR, rel_p)
         real_title, real_desc, real_canon = extract_html_metadata(full_html_p)
 
-        # Fallback to legacy catalog metadata
         leg = legacy_catalog.get(url, {})
-        title = real_title or leg.get('title') or os.path.basename(rel_p)
-        desc = real_desc or leg.get('desc') or f"Explore {title} on EcrioniX."
+        raw_title = real_title or leg.get('title') or os.path.basename(rel_p)
+        desc = real_desc or leg.get('desc') or f"Explore {raw_title} on EcrioniX."
         canonical = canon_target or real_canon or f"https://ecrionix.org{url}"
         difficulty = leg.get('difficulty') or ('Beginner' if 'intro' in url or '01' in url else ('Advanced' if 'mcmm' in url or 'aocv' in url else 'Intermediate'))
         
-        # Determine slug
         slug = url.strip('/').split('/')[-1] if url != '/' else 'home'
         if not slug:
             slug = 'home'
 
         unique_id = generate_unique_id(pillar, discipline, url, seen_ids)
 
-        # Check problem metadata if problem page
         prob_data = None
         if pillar == 'PRACTICE' and discipline == 'Verilog Practice' and page_type == 'Coding Problem':
             prob_slug = slug
             if prob_slug in problems_meta:
                 prob_data = problems_meta[prob_slug]
-                title = prob_data['title']
+                raw_title = prob_data['title']
                 difficulty = prob_data['difficulty']
 
-        # Determine indexability
-        indexable = (action != 'EXCLUDE') and ('robots' not in desc.lower()) and (rel_p != '404.html') and (rel_p != 'offline.html')
+        # Determine indexability strictly
+        is_robots_disallowed = any(url.startswith(rule) for rule in robots_disallows)
+        is_thin_stub = (page_type == 'Thin Lesson Stub') or ('ai-chip-design/day-' in url and 'enhanced' not in url)
+        is_excluded_or_redirect = action in ['EXCLUDE', 'REDIRECT']
+        is_error_page = rel_p in ['404.html', 'offline.html'] or url.startswith('/admin/')
 
-        # Full registry item matching ECRIONIX_MASTER_CONTENT_REGISTRY_DESIGN.md
+        if is_robots_disallowed or is_thin_stub or is_excluded_or_redirect or is_error_page:
+            indexable = False
+            non_indexable_count += 1
+        else:
+            indexable = True
+            indexable_count += 1
+
+        clean_title = strip_brand_suffix(raw_title)
+
+        # Full registry item (all 1,157 items)
         registry_item = {
             'id': unique_id,
             'slug': slug,
             'url': url,
-            'title': title,
+            'title': raw_title if 'EcrioniX' in raw_title else f"{raw_title} | EcrioniX",
             'pillar': pillar,
             'discipline': discipline,
             'level': difficulty,
@@ -250,14 +331,13 @@ def main():
             'relatedLabs': [],
             'relatedProblems': [],
             'seo': {
-                'title': title if 'EcrioniX' in title else f"{title} | EcrioniX",
+                'title': raw_title if 'EcrioniX' in raw_title else f"{raw_title} | EcrioniX",
                 'metaDescription': desc,
                 'canonical': canonical,
                 'indexable': indexable
             }
         }
 
-        # Add cross references
         if 'cdc' in url or 'fifo' in url:
             registry_item['relatedLabs'].append('/labs/fifo-visualizer/')
             registry_item['relatedProblems'].append('fifo-async')
@@ -270,17 +350,27 @@ def main():
 
         full_registry_items.append(registry_item)
 
-        # Compact index item (only necessary fields for fast search)
-        compact_index_items.append({
-            'id': unique_id,
-            'title': title,
-            'url': url,
-            'pillar': pillar,
-            'discipline': discipline,
-            'level': difficulty,
-            'type': page_type,
-            'indexable': indexable
-        })
+        # Compact index item: ONLY include if indexable is True!
+        if indexable:
+            # Concise title capped at 32 chars for sub-200KB guarantee
+            t_short = clean_title
+            if len(t_short) > 31:
+                t_short = t_short[:28].rstrip() + '...'
+
+            disc_short = DISC_MAP.get(discipline, discipline[:8])
+            type_short = TYPE_MAP.get(page_type, page_type[:7])
+            cid = f"{pillar[:1].lower()}{idx}"
+
+            compact_index_items.append({
+                'id': cid,
+                'title': t_short,
+                'url': url,
+                'pillar': pillar,
+                'discipline': disc_short,
+                'level': difficulty[:3],
+                'type': type_short,
+                'indexable': True
+            })
 
         # Assign to discipline/pillar chunk
         u_low = url.lower()
@@ -309,12 +399,11 @@ def main():
                 chunks['learn-rtl'].append(registry_item)
         elif pillar == 'PRACTICE':
             if discipline == 'Verilog Practice' and page_type == 'Coding Problem':
-                # Strip solutions! Keep metadata only
                 prob_entry = {
                     'id': unique_id,
                     'slug': slug,
                     'url': url,
-                    'title': title,
+                    'title': clean_title,
                     'difficulty': difficulty,
                     'discipline': discipline,
                     'description': prob_data['description'] if prob_data else desc
@@ -332,7 +421,7 @@ def main():
         elif pillar == 'RESOURCES':
             chunks['resources'].append(registry_item)
 
-    # 4. Write assets/content-registry.json
+    # Write assets/content-registry.json
     full_registry_path = os.path.join(ROOT_DIR, 'assets', 'content-registry.json')
     with open(full_registry_path, 'w', encoding='utf-8') as f:
         json.dump({
@@ -342,12 +431,12 @@ def main():
             'items': full_registry_items
         }, f, indent=2)
 
-    # 5. Write assets/content-index.min.json (compact minified)
+    # Write assets/content-index.min.json (compact minified)
     compact_index_path = os.path.join(ROOT_DIR, 'assets', 'content-index.min.json')
     with open(compact_index_path, 'w', encoding='utf-8') as f:
         json.dump(compact_index_items, f, separators=(',', ':'))
 
-    # 6. Write chunks to assets/registry/
+    # Write chunks to assets/registry/
     for chunk_name, chunk_items in chunks.items():
         chunk_file = os.path.join(REGISTRY_DIR, f"{chunk_name}.json")
         with open(chunk_file, 'w', encoding='utf-8') as f:
@@ -357,15 +446,18 @@ def main():
                 'items': chunk_items
             }, f, indent=2)
 
-    # Report sizes
     reg_size = os.path.getsize(full_registry_path) / 1024.0
     idx_size = os.path.getsize(compact_index_path) / 1024.0
-    print(f"[SUCCESS] Generated {full_registry_path} ({reg_size:.1f} KB, {len(full_registry_items)} items)")
-    print(f"[SUCCESS] Generated {compact_index_path} ({idx_size:.1f} KB, {len(compact_index_items)} items)")
-    for chunk_name in sorted(chunks.keys()):
-        cf = os.path.join(REGISTRY_DIR, f"{chunk_name}.json")
-        c_sz = os.path.getsize(cf) / 1024.0
-        print(f"  Chunk: assets/registry/{chunk_name}.json ({c_sz:5.1f} KB, {len(chunks[chunk_name]):3d} items)")
+    print(f"[STATUS] content-registry.json  : {reg_size:.1f} KB ({len(full_registry_items)} items total)")
+    print(f"[STATUS] Indexable Items        : {indexable_count}")
+    print(f"[STATUS] Non-Indexable Items    : {non_indexable_count}")
+    print(f"[STATUS] content-index.min.json : {idx_size:.1f} KB ({len(compact_index_items)} indexable items)")
+
+    if idx_size >= 200.0:
+        print(f"[FAIL] content-index.min.json ({idx_size:.1f} KB) exceeds 200 KB target!")
+        sys.exit(1)
+    else:
+        print(f"[PASS] content-index.min.json ({idx_size:.1f} KB) is strictly under 200 KB target.")
 
 if __name__ == '__main__':
     main()

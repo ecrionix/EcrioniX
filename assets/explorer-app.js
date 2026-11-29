@@ -161,11 +161,12 @@
       }
       // Search query check
       if (qTokens.length > 0) {
-        const titleLower = item.title.toLowerCase();
-        const descLower = item.desc.toLowerCase();
-        const catLower = item.category.toLowerCase();
-        const subLower = item.subcategory.toLowerCase();
-        const tagsLower = item.tags.join(' ').toLowerCase();
+        const titleLower = (item.title || '').toLowerCase();
+        const descLower = (item.desc || '').toLowerCase();
+        const catLower = (item.category || item.pillar || '').toLowerCase();
+        const subLower = (item.subcategory || item.discipline || '').toLowerCase();
+        const tagsLower = (item.tags || []).join(' ').toLowerCase();
+        const urlLower = (item.url || '').toLowerCase();
 
         // All search tokens must match somewhere in resource metadata
         for (let i = 0; i < qTokens.length; i++) {
@@ -175,7 +176,8 @@
             !tagsLower.includes(t) &&
             !descLower.includes(t) &&
             !subLower.includes(t) &&
-            !catLower.includes(t)
+            !catLower.includes(t) &&
+            !urlLower.includes(t)
           ) {
             return false;
           }
@@ -197,8 +199,86 @@
     renderResults();
   }
 
+  function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function calculateRelevance(item, query) {
+    const q = query.toLowerCase().trim();
+    if (!q) return 0;
+    let score = 0;
+
+    const titleLower = (item.title || '').toLowerCase();
+    const urlLower = (item.url || '').toLowerCase();
+    const discLower = (item.discipline || item.subcategory || '').toLowerCase();
+    const catLower = (item.category || item.pillar || '').toLowerCase();
+    const tagsLower = (item.tags || []).join(' ').toLowerCase();
+
+    // 1. Exact root URL path (e.g., /sta/ or /clock-domain-crossing/)
+    if (urlLower === '/' + q + '/' || urlLower === '/' + q) {
+      score += 500;
+    } else if (urlLower.startsWith('/' + q + '/')) {
+      score += 300;
+    }
+
+    // 2. Whole word in title (e.g., "STA Module 1" or "CDC")
+    const wholeWordRegex = new RegExp('(?:^|[^a-z0-9])' + escapeRegex(q) + '(?:$|[^a-z0-9])', 'i');
+    if (wholeWordRegex.test(titleLower)) {
+      score += 200;
+      if (titleLower.startsWith(q + ' ') || titleLower.startsWith(q + ':') || titleLower.startsWith(q + ' -') || titleLower.startsWith(q + ' –')) {
+        score += 80;
+      }
+    }
+
+    // 3. Discipline acronym expansions & whole-word discipline match
+    if (q === 'sta' && (discLower === 'sta' || discLower.includes('timing') || urlLower.includes('/sta/'))) {
+      score += 250;
+    }
+    if (q === 'cdc' && (discLower === 'cdc' || discLower.includes('clock domain') || urlLower.includes('cdc'))) {
+      score += 250;
+    }
+    if ((q === 'riscv' || q === 'risc-v') && (urlLower.includes('riscv') || urlLower.includes('risc-v') || titleLower.includes('risc-v'))) {
+      score += 250;
+    }
+    if (q === 'ucie' && (urlLower.includes('ucie') || titleLower.includes('ucie') || discLower.includes('chiplet'))) {
+      score += 250;
+    }
+
+    if (wholeWordRegex.test(discLower)) {
+      score += 150;
+    }
+
+    // 4. URL slug segment match
+    const slugSegments = urlLower.split('/');
+    if (slugSegments.includes(q)) {
+      score += 180;
+    } else if (urlLower.includes('-' + q + '-') || urlLower.includes('/' + q + '-') || urlLower.includes('-' + q + '/')) {
+      score += 120;
+    }
+
+    // 5. Tags or category match
+    if (wholeWordRegex.test(tagsLower) || wholeWordRegex.test(catLower)) {
+      score += 60;
+    }
+
+    // 6. Substring match fallback
+    if (titleLower.includes(q)) score += 20;
+    if (urlLower.includes(q)) score += 10;
+
+    return score;
+  }
+
   function sortData() {
-    if (state.sort === 'title') {
+    if (state.sort === 'relevance' && state.q) {
+      filteredData.sort(function (a, b) {
+        const scoreB = calculateRelevance(b, state.q);
+        const scoreA = calculateRelevance(a, state.q);
+        if (scoreB !== scoreA) {
+          return scoreB - scoreA;
+        }
+        return (a.title || '').localeCompare(b.title || '');
+      });
+    } else if (state.sort === 'title') {
       filteredData.sort(function (a, b) {
         return a.title.localeCompare(b.title);
       });
