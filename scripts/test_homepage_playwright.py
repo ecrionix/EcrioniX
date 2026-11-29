@@ -51,22 +51,30 @@ def run_tests():
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
         
-        # Test Interactive Circuit Teaser Tab Switch
-        mux_tab = page.locator("button[data-circuit='mux']")
-        mux_tab.scroll_into_view_if_needed()
-        mux_tab.click(force=True)
-        page.wait_for_timeout(200)
-        code_text = page.locator("#teaserCode").inner_text()
-        assert "mux2to1" in code_text, "Failed to switch circuit teaser to mux2to1"
-        print("[PASS] Interactive Circuit Teaser: switched to MUX2to1 successfully")
+        # Test Live Verilog Simulator
+        ex_select = page.locator("#homeExSelect")
+        ex_select.scroll_into_view_if_needed()
+        ex_select.select_option("mux")
+        page.wait_for_timeout(300)
+        code_text = page.locator("#homeVerilog").input_value()
+        assert "mux2to1" in code_text, f"Failed to switch circuit to mux2to1: {code_text[:50]}"
+        print("[PASS] Verilog Simulator: selected 2:1 Multiplexer successfully")
 
         # Test Run Simulation
-        run_btn = page.locator("#teaserRunBtn")
+        run_btn = page.locator("#homeRunBtn")
         run_btn.click(force=True)
-        page.wait_for_timeout(300)
-        wave_text = page.locator("#teaserWave").inner_text()
-        assert "Propagation delay" in wave_text, "Waveform simulation output missing"
-        print("[PASS] Interactive Circuit Teaser: simulation executed and waveform verified")
+        page.wait_for_timeout(1000)
+        run_out = page.locator("#homeRunOut").inner_text()
+        assert len(run_out) > 0, "Console output empty after running simulation"
+        print(f"[PASS] Verilog Simulator: simulation executed successfully with {len(run_out)} characters of output")
+
+        # Test Waveform Tab Switch
+        wave_tab = page.locator("#tabBtnWave")
+        wave_tab.click(force=True)
+        page.wait_for_timeout(200)
+        wave_visible = page.locator("#homeWaveOut").is_visible()
+        assert wave_visible, "Waveform panel did not become visible"
+        print("[PASS] Verilog Simulator: switched to Waveform Trace tab successfully")
 
         # 2. Desktop Dark Mode (Toggle Theme)
         page.evaluate("() => { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('ecrionix-theme', 'dark'); }")

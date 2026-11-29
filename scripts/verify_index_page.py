@@ -28,12 +28,14 @@ assert '/assets/global-nav.js' in html, "[FAIL] global-nav.js missing"
 assert '/assets/global-nav.css' in html, "[FAIL] global-nav.css missing"
 print("[PASS] Global Five-Pillar navigation integration present")
 
-# 5. Interactive Teaser & Autocomplete
+# 5. Live Verilog Studio & Autocomplete
 assert 'id="homeSearchDropdown"' in html, "[FAIL] Instant search dropdown missing"
-assert 'id="teaserCode"' in html, "[FAIL] Interactive Verilog teaser code viewer missing"
-assert 'id="teaserWave"' in html, "[FAIL] Interactive waveform display missing"
+assert 'id="homeVerilog"' in html, "[FAIL] Live Verilog code editor textarea missing"
+assert 'id="homeRunBtn"' in html, "[FAIL] Live Verilog simulation run button missing"
+assert 'id="homeExSelect"' in html, "[FAIL] Circuit example selector missing"
+assert 'id="homeRunOut"' in html, "[FAIL] Simulation output console missing"
 assert '/assets/home-page.js' in html, "[FAIL] home-page.js missing"
-print("[PASS] Instant search autocomplete and interactive Verilog teaser present")
+print("[PASS] Instant search autocomplete and live Verilog simulator studio present")
 
 # 6. Verify all links inside index.html resolve to existing physical files
 hrefs = re.findall(r'href=["\']([^"\']+)["\']', html)
