@@ -960,9 +960,23 @@
           var data = doc.exists ? (doc.data() || {}) : {};
           if (data.institutionStatus === 'approved') {
             enterCampusHome(user, data);
-          } else {
-            showApprovalPending(user, data);
+            return;
           }
+          if (data.accountType !== 'institution' || !data.institutionStatus) {
+            var patch = {
+              email: user.email || data.email || '',
+              fullName: data.fullName || user.displayName || '',
+              accountType: 'institution',
+              institutionStatus: data.institutionStatus || 'pending'
+            };
+            if (!data.institutionRequestedAt) {
+              patch.institutionRequestedAt = firebase.firestore.FieldValue.serverTimestamp();
+            }
+            return db.collection('users').doc(user.uid).set(patch, { merge: true }).then(function () {
+              showApprovalPending(user, Object.assign({}, data, patch));
+            });
+          }
+          showApprovalPending(user, data);
         }).catch(function (err) {
           console.error('Approval check failed:', err);
           showApprovalPending(user, { email: user.email, institutionStatus: 'pending' });
@@ -1064,7 +1078,11 @@
                 evaluateUserAccess(cred.user);
               });
             }).catch(function (err) {
-              showStatus(err.message || 'Unable to create institutional account.', true);
+              if (err && err.code === 'auth/email-already-in-use') {
+                showStatus('An account with this email already exists. Please switch to Sign In.', true);
+              } else {
+                showStatus(err.message || 'Unable to create institutional account.', true);
+              }
             }).finally(function () {
               submitBtn.disabled = false;
               submitBtn.textContent = 'Create Account';
