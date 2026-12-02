@@ -32,6 +32,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Firebase Auth & Firestore -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
   <style>
     :root,
     [data-theme="light"] {
@@ -705,6 +710,22 @@
       </p>
     </section>
 
+    <section class="login-card is-hidden" id="approvalPendingView" aria-labelledby="approvalTitle">
+      <div class="card-top">
+        <div class="shield-icon" id="approvalIcon" aria-hidden="true">&#9203;</div>
+        <h1 class="card-title" id="approvalTitle">Admin Approval Required</h1>
+        <p class="card-subtitle" id="approvalSubtitle">
+          Your institutional account has been registered and is waiting for administrator approval before you can enter the Digital Electronics campus portal.
+        </p>
+      </div>
+      <div class="portal-status is-visible" id="approvalInfoBox" style="margin-top:0;margin-bottom:1.15rem;">
+        <strong id="approvalEmailDisplay"></strong><br>
+        <span id="approvalOrgDisplay"></span>
+      </div>
+      <button type="button" class="submit-btn" id="refreshApprovalBtn">Check Approval Status</button>
+      <button type="button" class="signout-btn" id="pendingSignOutBtn" style="width:100%;margin-top:0.7rem;padding:0.72rem 1.25rem;">Sign Out</button>
+    </section>
+
     <section class="campus-home is-hidden" id="campusHomeView" aria-labelledby="campusHomeTitle">
       <div class="campus-hero">
         <div>
@@ -840,8 +861,22 @@
         });
       }
 
+      var firebaseConfig = {
+        apiKey: "AIzaSyCP8IvAhIpjVTSTgfAu7xTbTryWjwlI_h4",
+        authDomain: "ecrionix.firebaseapp.com",
+        projectId: "ecrionix",
+        storageBucket: "ecrionix.firebasestorage.app",
+        messagingSenderId: "859295895664",
+        appId: "1:859295895664:web:893f744ee8ad871f9464b5"
+      };
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      var auth = firebase.auth();
+      var db = firebase.firestore();
+      var ADMIN_UIDS = ['aUH4VdmtHKZQbFqXJqCOcQRNVOG2'];
+
       var mode = 'signin';
-      var SESSION_KEY = 'ecrionix-inst-session';
       var tabSignIn = document.getElementById('tabSignIn');
       var tabSignUp = document.getElementById('tabSignUp');
       var portalTitle = document.getElementById('portalTitle');
@@ -853,8 +888,17 @@
       var form = document.getElementById('institutionLoginForm');
       var statusBox = document.getElementById('portalStatus');
       var loginView = document.getElementById('loginView');
+      var approvalPendingView = document.getElementById('approvalPendingView');
       var campusHomeView = document.getElementById('campusHomeView');
       var signOutBtn = document.getElementById('signOutBtn');
+      var pendingSignOutBtn = document.getElementById('pendingSignOutBtn');
+      var refreshApprovalBtn = document.getElementById('refreshApprovalBtn');
+      var approvalIcon = document.getElementById('approvalIcon');
+      var approvalTitle = document.getElementById('approvalTitle');
+      var approvalSubtitle = document.getElementById('approvalSubtitle');
+      var approvalInfoBox = document.getElementById('approvalInfoBox');
+      var approvalEmailDisplay = document.getElementById('approvalEmailDisplay');
+      var approvalOrgDisplay = document.getElementById('approvalOrgDisplay');
       var campusUserEmail = document.getElementById('campusUserEmail');
       var campusUserOrg = document.getElementById('campusUserOrg');
 
@@ -868,50 +912,96 @@
         return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
       }
 
-      function enterCampusHome(session) {
-        if (!session || !session.email) return;
-        campusUserEmail.textContent = session.email;
-        campusUserOrg.textContent = session.org || 'Authorized Campus Session';
+      function showLoginView() {
+        campusHomeView.classList.add('is-hidden');
+        approvalPendingView.classList.add('is-hidden');
+        signOutBtn.classList.add('is-hidden');
+        loginView.classList.remove('is-hidden');
+      }
+
+      function showApprovalPending(user, data) {
+        var status = (data && data.institutionStatus) || 'pending';
+        var isRejected = status === 'rejected';
+        approvalIcon.innerHTML = isRejected ? '&#10060;' : '&#9203;';
+        approvalTitle.textContent = isRejected ? 'Institutional Access Not Approved' : 'Admin Approval Required';
+        approvalSubtitle.textContent = isRejected
+          ? 'Your institutional access request was declined or revoked by an administrator. Please contact your coordinator or admin.'
+          : 'Your account is waiting for administrator approval. Only after the admin approves your account can you enter the Digital Electronics campus portal.';
+        approvalInfoBox.classList.toggle('is-error', isRejected);
+        approvalEmailDisplay.textContent = (data && data.email) || user.email || '';
+        approvalOrgDisplay.textContent = (data && data.institutionName) ? ('Institution: ' + data.institutionName) : 'Status: Pending Admin Approval';
+        refreshApprovalBtn.classList.toggle('is-hidden', isRejected);
+
         loginView.classList.add('is-hidden');
+        campusHomeView.classList.add('is-hidden');
+        approvalPendingView.classList.remove('is-hidden');
+        signOutBtn.classList.remove('is-hidden');
+      }
+
+      function enterCampusHome(user, data) {
+        campusUserEmail.textContent = (data && data.email) || user.email || '';
+        campusUserOrg.textContent = (data && data.institutionName) || 'Authorized Campus Session';
+        loginView.classList.add('is-hidden');
+        approvalPendingView.classList.add('is-hidden');
         campusHomeView.classList.remove('is-hidden');
         signOutBtn.classList.remove('is-hidden');
       }
 
-      function exitCampusHome() {
-        try {
-          localStorage.removeItem(SESSION_KEY);
-          sessionStorage.removeItem(SESSION_KEY);
-        } catch (e) {}
-        campusHomeView.classList.add('is-hidden');
-        signOutBtn.classList.add('is-hidden');
-        loginView.classList.remove('is-hidden');
-        if (form) form.reset();
-        statusBox.classList.remove('is-visible', 'is-error');
-      }
-
-      function loadSession() {
-        try {
-          var raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-          if (raw) enterCampusHome(JSON.parse(raw));
-        } catch (e) {}
-      }
-
-      function saveSession(session, remember) {
-        try {
-          var payload = JSON.stringify(session);
-          if (remember) {
-            localStorage.setItem(SESSION_KEY, payload);
+      function evaluateUserAccess(user) {
+        if (!user) {
+          showLoginView();
+          return;
+        }
+        if (ADMIN_UIDS.includes(user.uid)) {
+          enterCampusHome(user, { email: user.email, institutionName: 'EcrioniX Administrator' });
+          return;
+        }
+        db.collection('users').doc(user.uid).get().then(function (doc) {
+          var data = doc.exists ? (doc.data() || {}) : {};
+          if (data.institutionStatus === 'approved') {
+            enterCampusHome(user, data);
           } else {
-            sessionStorage.setItem(SESSION_KEY, payload);
+            showApprovalPending(user, data);
           }
-        } catch (e) {}
+        }).catch(function (err) {
+          console.error('Approval check failed:', err);
+          showApprovalPending(user, { email: user.email, institutionStatus: 'pending' });
+        });
       }
 
-      loadSession();
-
-      if (signOutBtn) {
-        signOutBtn.addEventListener('click', exitCampusHome);
+      function handleSignOut() {
+        auth.signOut().then(function () {
+          if (form) form.reset();
+          statusBox.classList.remove('is-visible', 'is-error');
+          showLoginView();
+        });
       }
+
+      if (signOutBtn) signOutBtn.addEventListener('click', handleSignOut);
+      if (pendingSignOutBtn) pendingSignOutBtn.addEventListener('click', handleSignOut);
+      if (refreshApprovalBtn) {
+        refreshApprovalBtn.addEventListener('click', function () {
+          if (auth.currentUser) {
+            refreshApprovalBtn.disabled = true;
+            refreshApprovalBtn.textContent = 'Checking...';
+            db.collection('users').doc(auth.currentUser.uid).get().then(function (doc) {
+              var data = doc.exists ? (doc.data() || {}) : {};
+              if (data.institutionStatus === 'approved') {
+                enterCampusHome(auth.currentUser, data);
+              } else {
+                showApprovalPending(auth.currentUser, data);
+              }
+            }).finally(function () {
+              refreshApprovalBtn.disabled = false;
+              refreshApprovalBtn.textContent = 'Check Approval Status';
+            });
+          }
+        });
+      }
+
+      auth.onAuthStateChanged(function (user) {
+        evaluateUserAccess(user);
+      });
 
       function setMode(nextMode) {
         mode = nextMode;
@@ -959,9 +1049,26 @@
               showStatus('Password must be at least 6 characters long.', true);
               return;
             }
-            var newSession = { email: email, name: fullName, org: orgName };
-            saveSession(newSession, true);
-            enterCampusHome(newSession);
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Creating Account...';
+            auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
+              return db.collection('users').doc(cred.user.uid).set({
+                fullName: fullName,
+                email: email,
+                institutionName: orgName,
+                accountType: 'institution',
+                institutionStatus: 'pending',
+                institutionRequestedAt: firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true }).then(function () {
+                evaluateUserAccess(cred.user);
+              });
+            }).catch(function (err) {
+              showStatus(err.message || 'Unable to create institutional account.', true);
+            }).finally(function () {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Create Account';
+            });
             return;
           }
 
@@ -974,9 +1081,19 @@
             return;
           }
 
-          var session = { email: email, org: email.split('@')[1] || 'Authorized Campus Session' };
-          saveSession(session, remember);
-          enterCampusHome(session);
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Signing In...';
+          var persistence = remember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
+          auth.setPersistence(persistence).then(function () {
+            return auth.signInWithEmailAndPassword(email, pass);
+          }).then(function (cred) {
+            evaluateUserAccess(cred.user);
+          }).catch(function (err) {
+            showStatus(err.message || 'Invalid email or password.', true);
+          }).finally(function () {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Sign In';
+          });
         });
       }
     })();
