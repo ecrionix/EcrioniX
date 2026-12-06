@@ -428,7 +428,7 @@ window.MINIGPU_MANIFEST = {
         "STATE_IDLE (000)",
         "STATE_SETUP (001)",
         "STATE_RASTERIZE (010)",
-        "STATE_WRITE (011)",
+        "STATE_WRITE (011 - reserved)",
         "STATE_COMPLETE (100)"
       ]
     },
@@ -461,7 +461,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "rect_y",
-          "width": 6,
+          "width": 7,
           "desc": "Rectangle origin Y"
         },
         {
@@ -471,7 +471,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "rect_h",
-          "width": 6,
+          "width": 7,
           "desc": "Rectangle height"
         }
       ],
@@ -518,7 +518,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "circ_cy",
-          "width": 6,
+          "width": 7,
           "desc": "Circle center Y"
         },
         {
@@ -570,7 +570,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "v0_y",
-          "width": 6,
+          "width": 7,
           "desc": "Vertex 0 Y"
         },
         {
@@ -580,7 +580,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "v1_y",
-          "width": 6,
+          "width": 7,
           "desc": "Vertex 1 Y"
         },
         {
@@ -590,7 +590,7 @@ window.MINIGPU_MANIFEST = {
         },
         {
           "name": "v2_y",
-          "width": 6,
+          "width": 7,
           "desc": "Vertex 2 Y"
         }
       ],
@@ -846,237 +846,48 @@ window.MINIGPU_MANIFEST = {
     }
   ],
   "connections": [
-    {
-      "from": "cmd_interface",
-      "port": "fifo_wr_data",
-      "to": "command_fifo",
-      "targetPort": "wr_data",
-      "width": 86,
-      "type": "command"
-    },
-    {
-      "from": "cmd_interface",
-      "port": "fifo_wr_en",
-      "to": "command_fifo",
-      "targetPort": "wr_en",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "command_fifo",
-      "port": "full",
-      "to": "cmd_interface",
-      "targetPort": "fifo_full",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "command_fifo",
-      "port": "rd_data",
-      "to": "command_decoder",
-      "targetPort": "fifo_data",
-      "width": 86,
-      "type": "command"
-    },
-    {
-      "from": "command_fifo",
-      "port": "empty",
-      "to": "command_decoder",
-      "targetPort": "fifo_empty",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "command_decoder",
-      "port": "fifo_rd_en",
-      "to": "command_fifo",
-      "targetPort": "rd_en",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "command_decoder",
-      "port": "cmd_valid_out",
-      "to": "rasterizer_controller",
-      "targetPort": "cmd_valid",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cmd_done",
-      "to": "command_decoder",
-      "targetPort": "cmd_done",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "raster_idle",
-      "to": "command_decoder",
-      "targetPort": "raster_idle",
-      "width": 1,
-      "type": "command"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_x",
-      "to": "rectangle_rasterizer",
-      "targetPort": "cur_x",
-      "width": 8,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_y",
-      "to": "rectangle_rasterizer",
-      "targetPort": "cur_y",
-      "width": 7,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_x",
-      "to": "circle_rasterizer",
-      "targetPort": "cur_x",
-      "width": 8,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_y",
-      "to": "circle_rasterizer",
-      "targetPort": "cur_y",
-      "width": 7,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_x",
-      "to": "triangle_rasterizer",
-      "targetPort": "cur_x",
-      "width": 8,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "cur_pixel_y",
-      "to": "triangle_rasterizer",
-      "targetPort": "cur_y",
-      "width": 7,
-      "type": "pixel"
-    },
-    {
-      "from": "rectangle_rasterizer",
-      "port": "hit",
-      "to": "pixel_color_generator",
-      "targetPort": "shape_hit",
-      "width": 1,
-      "type": "pixel"
-    },
-    {
-      "from": "circle_rasterizer",
-      "port": "hit",
-      "to": "pixel_color_generator",
-      "targetPort": "shape_hit",
-      "width": 1,
-      "type": "pixel"
-    },
-    {
-      "from": "triangle_rasterizer",
-      "port": "hit",
-      "to": "pixel_color_generator",
-      "targetPort": "shape_hit",
-      "width": 1,
-      "type": "pixel"
-    },
-    {
-      "from": "pixel_color_generator",
-      "port": "pixel_valid",
-      "to": "rasterizer_controller",
-      "targetPort": "pixel_valid",
-      "width": 1,
-      "type": "pixel"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "fb_we",
-      "to": "framebuffer",
-      "targetPort": "we_a",
-      "width": 1,
-      "type": "memory"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "fb_addr",
-      "to": "framebuffer",
-      "targetPort": "addr_a",
-      "width": 15,
-      "type": "memory"
-    },
-    {
-      "from": "rasterizer_controller",
-      "port": "fb_data",
-      "to": "framebuffer",
-      "targetPort": "din_a",
-      "width": 24,
-      "type": "memory"
-    },
-    {
-      "from": "display_controller",
-      "port": "fb_read_addr",
-      "to": "framebuffer",
-      "targetPort": "addr_b",
-      "width": 15,
-      "type": "memory"
-    },
-    {
-      "from": "display_controller",
-      "port": "fb_read_en",
-      "to": "framebuffer",
-      "targetPort": "re_b",
-      "width": 1,
-      "type": "memory"
-    },
-    {
-      "from": "framebuffer",
-      "port": "dout_b",
-      "to": "display_controller",
-      "targetPort": "fb_read_data",
-      "width": 24,
-      "type": "memory"
-    },
-    {
-      "from": "display_controller",
-      "port": "rgb_out",
-      "to": "graphics_output",
-      "targetPort": "disp_rgb",
-      "width": 24,
-      "type": "display"
-    },
-    {
-      "from": "display_controller",
-      "port": "hsync",
-      "to": "graphics_output",
-      "targetPort": "disp_hsync",
-      "width": 1,
-      "type": "display"
-    },
-    {
-      "from": "display_controller",
-      "port": "vsync",
-      "to": "graphics_output",
-      "targetPort": "disp_vsync",
-      "width": 1,
-      "type": "display"
-    },
-    {
-      "from": "display_controller",
-      "port": "display_enable",
-      "to": "graphics_output",
-      "targetPort": "disp_de",
-      "width": 1,
-      "type": "display"
-    }
+    { "from": "cmd_interface", "port": "fifo_wr_data", "to": "command_fifo", "targetPort": "wr_data", "width": 86, "type": "command" },
+    { "from": "cmd_interface", "port": "fifo_wr_en", "to": "command_fifo", "targetPort": "wr_en", "width": 1, "type": "command" },
+    { "from": "command_fifo", "port": "full", "to": "cmd_interface", "targetPort": "fifo_full", "width": 1, "type": "command" },
+
+    { "from": "command_fifo", "port": "rd_data", "to": "command_decoder", "targetPort": "fifo_data", "width": 86, "type": "command" },
+    { "from": "command_fifo", "port": "empty", "to": "command_decoder", "targetPort": "fifo_empty", "width": 1, "type": "command" },
+    { "from": "command_decoder", "port": "fifo_rd_en", "to": "command_fifo", "targetPort": "rd_en", "width": 1, "type": "command" },
+
+    { "from": "command_decoder", "port": "cmd_valid_out", "to": "rasterizer_controller", "targetPort": "cmd_valid", "width": 1, "type": "command" },
+    { "from": "command_decoder", "port": "bbox_min_x..max_y", "to": "rasterizer_controller", "targetPort": "bbox_*", "width": 30, "type": "command" },
+    { "from": "rasterizer_controller", "port": "cmd_done", "to": "command_decoder", "targetPort": "cmd_done", "width": 1, "type": "command" },
+    { "from": "rasterizer_controller", "port": "raster_idle", "to": "command_decoder", "targetPort": "raster_idle", "width": 1, "type": "command" },
+
+    { "from": "command_decoder", "port": "shape_x0/y0/x1/y1", "to": "rectangle_rasterizer", "targetPort": "rect_*", "width": 30, "type": "command" },
+    { "from": "command_decoder", "port": "shape_x0/y0/x1", "to": "circle_rasterizer", "targetPort": "circ_*", "width": 23, "type": "command" },
+    { "from": "command_decoder", "port": "shape_x0..y2", "to": "triangle_rasterizer", "targetPort": "v0..v2", "width": 45, "type": "command" },
+    { "from": "command_decoder", "port": "cmd_type_out/shape_color", "to": "pixel_color_generator", "targetPort": "cmd_type/shape_color", "width": 26, "type": "command" },
+
+    { "from": "rasterizer_controller", "port": "eval_enable", "to": "rectangle_rasterizer", "targetPort": "enable", "width": 1, "type": "pixel" },
+    { "from": "rasterizer_controller", "port": "cur_pixel_x/y", "to": "rectangle_rasterizer", "targetPort": "cur_x/y", "width": 15, "type": "pixel" },
+    { "from": "rasterizer_controller", "port": "eval_enable", "to": "circle_rasterizer", "targetPort": "enable", "width": 1, "type": "pixel" },
+    { "from": "rasterizer_controller", "port": "cur_pixel_x/y", "to": "circle_rasterizer", "targetPort": "cur_x/y", "width": 15, "type": "pixel" },
+    { "from": "rasterizer_controller", "port": "eval_enable", "to": "triangle_rasterizer", "targetPort": "enable", "width": 1, "type": "pixel" },
+    { "from": "rasterizer_controller", "port": "cur_pixel_x/y", "to": "triangle_rasterizer", "targetPort": "cur_x/y", "width": 15, "type": "pixel" },
+
+    { "from": "rectangle_rasterizer", "port": "hit", "to": "pixel_color_generator", "targetPort": "shape_hit", "width": 1, "type": "pixel" },
+    { "from": "circle_rasterizer", "port": "hit", "to": "pixel_color_generator", "targetPort": "shape_hit", "width": 1, "type": "pixel" },
+    { "from": "triangle_rasterizer", "port": "hit", "to": "pixel_color_generator", "targetPort": "shape_hit", "width": 1, "type": "pixel" },
+    { "from": "pixel_color_generator", "port": "pixel_valid", "to": "rasterizer_controller", "targetPort": "pixel_valid", "width": 1, "type": "pixel" },
+
+    { "from": "rasterizer_controller", "port": "fb_we", "to": "framebuffer", "targetPort": "we_a", "width": 1, "type": "memory" },
+    { "from": "rasterizer_controller", "port": "fb_addr", "to": "framebuffer", "targetPort": "addr_a", "width": 15, "type": "memory" },
+    { "from": "rasterizer_controller", "port": "fb_data", "to": "framebuffer", "targetPort": "din_a", "width": 24, "type": "memory" },
+
+    { "from": "display_controller", "port": "fb_read_addr", "to": "framebuffer", "targetPort": "addr_b", "width": 15, "type": "memory" },
+    { "from": "display_controller", "port": "fb_read_en", "to": "framebuffer", "targetPort": "re_b", "width": 1, "type": "memory" },
+    { "from": "framebuffer", "port": "dout_b", "to": "display_controller", "targetPort": "fb_read_data", "width": 24, "type": "memory" },
+
+    { "from": "display_controller", "port": "rgb_out", "to": "graphics_output", "targetPort": "disp_rgb", "width": 24, "type": "display" },
+    { "from": "display_controller", "port": "hsync", "to": "graphics_output", "targetPort": "disp_hsync", "width": 1, "type": "display" },
+    { "from": "display_controller", "port": "vsync", "to": "graphics_output", "targetPort": "disp_vsync", "width": 1, "type": "display" },
+    { "from": "display_controller", "port": "display_enable", "to": "graphics_output", "targetPort": "disp_de", "width": 1, "type": "display" },
+    { "from": "display_controller", "port": "disp_x/y/frame_tick", "to": "graphics_output", "targetPort": "disp_x/y", "width": 16, "type": "display" }
   ]
 };
