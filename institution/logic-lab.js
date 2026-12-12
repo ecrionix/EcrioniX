@@ -41,7 +41,7 @@
   // Conventional IEEE / ANSI SVG Gate Symbol Drawing Helper
   // Bounding size: width ~58px (64 with bubble), height 44px centered around (cx, cy)
   // ===========================================================================
-  function drawGateSymbol(parent, type, cx, cy, outVal, tagText) {
+  function drawGateSymbol(parent, type, cx, cy, outVal, tagText, hideLabel) {
     var c = themeColors();
     var w = 52;
     var h = 44;
@@ -61,10 +61,12 @@
           cx: 47, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
-      g.appendChild(elSvg('text', {
-        x: bodyEnd - 2, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
-        fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
-      }, type));
+      if (!hideLabel) {
+        g.appendChild(elSvg('text', {
+          x: bodyEnd - 2, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
+          fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
+        }, type));
+      }
     } else if (type === 'OR' || type === 'NOR') {
       g.appendChild(elSvg('path', {
         d: 'M 0 11 L 6 11 M 0 33 L 6 33',
@@ -80,10 +82,12 @@
           cx: 47.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
-      g.appendChild(elSvg('text', {
-        x: orEnd * 0.48, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
-        fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
-      }, type));
+      if (!hideLabel) {
+        g.appendChild(elSvg('text', {
+          x: orEnd * 0.48, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
+          fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
+        }, type));
+      }
     } else if (type === 'XOR' || type === 'XNOR') {
       g.appendChild(elSvg('path', {
         d: 'M 0 11 L 7 11 M 0 33 L 7 33',
@@ -103,10 +107,12 @@
           cx: 47.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
-      g.appendChild(elSvg('text', {
-        x: xEnd * 0.52, y: 26, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': '800',
-        fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
-      }, type));
+      if (!hideLabel) {
+        g.appendChild(elSvg('text', {
+          x: xEnd * 0.52, y: 26, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': '800',
+          fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
+        }, type));
+      }
     } else if (type === 'NOT') {
       g.appendChild(elSvg('path', {
         d: 'M 0 22 L 7 22 M 48 22 L 52 22',
@@ -119,10 +125,12 @@
       g.appendChild(elSvg('circle', {
         cx: 43.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
       }));
-      g.appendChild(elSvg('text', {
-        x: 20, y: 25, 'text-anchor': 'middle', 'font-size': '8.5px', 'font-weight': '800',
-        fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
-      }, 'NOT'));
+      if (!hideLabel) {
+        g.appendChild(elSvg('text', {
+          x: 20, y: 25, 'text-anchor': 'middle', 'font-size': '8.5px', 'font-weight': '800',
+          fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
+        }, 'NOT'));
+      }
     }
 
     if (tagText) {
@@ -152,9 +160,12 @@
 
   function drawPinBadge(parent, x, y, label, val) {
     var c = themeColors();
-    var on = !!val;
+    var isNeutral = (val === null || val === undefined);
+    var on = !isNeutral && !!val;
+    var txt = isNeutral ? String(label) : (label + '=' + (on ? '1' : '0'));
+    var w = Math.max(42, Math.round(txt.length * 7.6 + 14));
     parent.appendChild(elSvg('rect', {
-      x: x - 20, y: y - 13, width: 40, height: 26, rx: 6,
+      x: x - w / 2, y: y - 13, width: w, height: 26, rx: 6,
       fill: on ? (isDark() ? '#14532d' : '#dcfce7') : c.gateFill,
       stroke: on ? c.hi : c.gateStroke, 'stroke-width': '1.8'
     }));
@@ -163,7 +174,7 @@
       'font-size': '11.5px', 'font-weight': '800',
       'font-family': 'JetBrains Mono, monospace',
       fill: on ? c.hi : c.text
-    }, label + '=' + (on ? '1' : '0')));
+    }, txt));
   }
 
   function evalGateOp(op, a, b) {
@@ -547,13 +558,16 @@
       html += '</div></div>';
     }
 
-    // Standard IEEE/ANSI Reference Strip
-    html += '<div class="lab-sym-ref">';
-    ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR'].forEach(function (gt) {
-      var ops = { AND: 'A · B', OR: 'A + B', NOT: 'A\'', NAND: '(A · B)\'', NOR: '(A + B)\'', XOR: 'A ⊕ B' };
-      html += '<div class="lab-sym-card"><svg class="lab-ref-svg" data-ref-gate="' + gt + '" viewBox="0 0 90 54" width="76" height="44"></svg><strong>' + gt + '</strong><span>' + ops[gt] + '</span></div>';
-    });
-    html += '</div></div>';
+    // Standard IEEE/ANSI Reference Strip (shown during AOI puzzle mode, hidden during symbol quiz)
+    if (aoiState.subMode === 'puzzle') {
+      html += '<div class="lab-sym-ref">';
+      ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR'].forEach(function (gt) {
+        var ops = { AND: 'A · B', OR: 'A + B', NOT: 'A\'', NAND: '(A · B)\'', NOR: '(A + B)\'', XOR: 'A ⊕ B' };
+        html += '<div class="lab-sym-card"><svg class="lab-ref-svg" data-ref-gate="' + gt + '" viewBox="0 0 90 54" width="76" height="44"></svg><strong>' + gt + '</strong><span>' + ops[gt] + '</span></div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
 
     mount.innerHTML = html;
 
@@ -561,7 +575,8 @@
     if (aoiState.subMode === 'puzzle') {
       drawAoiCircuitSvg(p, vals);
     } else {
-      drawSymbolQuizSvg(SYMBOL_DRILLS[aoiState.symIdx].gate);
+      var curGate = SYMBOL_DRILLS[aoiState.symIdx].gate;
+      drawSymbolQuizSvg(curGate, aoiState.symChoice === curGate);
     }
     mount.querySelectorAll('.lab-ref-svg').forEach(function (el) {
       var gType = el.getAttribute('data-ref-gate');
@@ -617,21 +632,21 @@
     }
   }
 
-  function drawSymbolQuizSvg(gateType) {
+  function drawSymbolQuizSvg(gateType, showName) {
     var svg = document.getElementById('symQuizSvg');
     if (!svg) return;
     svg.innerHTML = '';
     if (gateType === 'NOT') {
-      drawWire(svg, [[65, 75], [154, 75]], 1);
+      drawWire(svg, [[64, 75], [154, 75]], 0);
     } else {
-      drawWire(svg, [[65, 64], [154, 64]], 1);
-      drawWire(svg, [[65, 86], [154, 86]], 0);
+      drawWire(svg, [[64, 44], [112, 44], [112, 64], [154, 64]], 0);
+      drawWire(svg, [[64, 106], [112, 106], [112, 86], [154, 86]], 0);
     }
-    drawWire(svg, [[206, 75], [295, 75]], 1);
-    drawGateSymbol(svg, gateType, 180, 75, 1);
-    drawPinBadge(svg, 45, gateType === 'NOT' ? 75 : 64, 'A', 1);
-    if (gateType !== 'NOT') drawPinBadge(svg, 45, 86, 'B', 0);
-    drawPinBadge(svg, 315, 75, '?', 0);
+    drawWire(svg, [[206, 75], [295, 75]], 0);
+    drawGateSymbol(svg, gateType, 180, 75, 0, '', !showName);
+    drawPinBadge(svg, 46, gateType === 'NOT' ? 75 : 44, 'IN A', null);
+    if (gateType !== 'NOT') drawPinBadge(svg, 46, 106, 'IN B', null);
+    drawPinBadge(svg, 312, 75, 'OUT', null);
   }
 
   function drawAoiCircuitSvg(puzzle, vals) {
@@ -1044,8 +1059,8 @@
     var sNot = v.S ? 0 : 1;
     var topAnd = (sNot && v.A) ? 1 : 0;
     var botAnd = (v.S && v.B) ? 1 : 0;
-    drawWire(svg, [[65, 50], [120, 50], [120, 149], [294, 149]], v.S); // S -> bottom AND top pin
-    drawWire(svg, [[120, 50], [120, 60], [154, 60]], v.S); // S -> NOT
+    drawWire(svg, [[65, 44], [120, 44], [120, 149], [294, 149]], v.S); // S -> bottom AND top pin
+    drawWire(svg, [[120, 44], [120, 60], [154, 60]], v.S); // S -> NOT
     drawWire(svg, [[206, 60], [294, 60], [294, 62]], sNot); // S' -> top AND
     drawWire(svg, [[65, 84], [294, 84]], v.A); // A -> top AND bottom pin
     drawWire(svg, [[65, 171], [294, 171]], v.B); // B -> bottom AND bottom pin
@@ -1056,7 +1071,7 @@
     drawGateSymbol(svg, 'AND', 320, 73, topAnd);
     drawGateSymbol(svg, 'AND', 320, 160, botAnd);
     drawGateSymbol(svg, 'OR', 470, 115, out.Y);
-    drawPinBadge(svg, 46, 50, 'S', v.S);
+    drawPinBadge(svg, 46, 44, 'S', v.S);
     drawPinBadge(svg, 46, 84, 'A', v.A);
     drawPinBadge(svg, 46, 171, 'B', v.B);
     drawPinBadge(svg, 560, 115, 'Y', out.Y);
@@ -1069,28 +1084,28 @@
     var axorb = v.A ^ v.B;
     var aandb = v.A & v.B;
     var cinaxorb = v.Cin & axorb;
-    drawWire(svg, [[65, 64], [162, 64]], v.A);
-    drawWire(svg, [[65, 86], [162, 86]], v.B);
-    drawWire(svg, [[105, 64], [105, 167], [274, 167]], v.A);
-    drawWire(svg, [[132, 86], [132, 189], [274, 189]], v.B);
-    drawWire(svg, [[214, 75], [274, 75], [274, 51], [354, 51]], axorb);
-    drawWire(svg, [[250, 75], [250, 123], [274, 123]], axorb);
-    drawWire(svg, [[65, 145], [238, 145], [238, 101], [274, 101]], v.Cin);
-    drawWire(svg, [[238, 145], [238, 73], [354, 73]], v.Cin);
-    drawWire(svg, [[326, 112], [410, 112], [410, 135], [444, 135]], cinaxorb);
-    drawWire(svg, [[326, 178], [410, 178], [410, 157], [444, 157]], aandb);
-    drawWire(svg, [[406, 62], [542, 62]], out.Sum);
-    drawWire(svg, [[496, 146], [542, 146]], out.Cout);
+    drawWire(svg, [[65, 46], [116, 46], [116, 64], [162, 64]], v.A);
+    drawWire(svg, [[65, 92], [136, 92], [136, 86], [162, 86]], v.B);
+    drawWire(svg, [[116, 64], [116, 175], [274, 175]], v.A);
+    drawWire(svg, [[136, 92], [136, 197], [274, 197]], v.B);
+    drawWire(svg, [[214, 75], [256, 75], [256, 45], [354, 45]], axorb);
+    drawWire(svg, [[256, 75], [256, 111], [274, 111]], axorb);
+    drawWire(svg, [[65, 148], [236, 148], [236, 133], [274, 133]], v.Cin);
+    drawWire(svg, [[236, 133], [236, 67], [354, 67]], v.Cin);
+    drawWire(svg, [[326, 122], [412, 122], [412, 143], [444, 143]], cinaxorb);
+    drawWire(svg, [[326, 186], [412, 186], [412, 165], [444, 165]], aandb);
+    drawWire(svg, [[406, 56], [542, 56]], out.Sum);
+    drawWire(svg, [[496, 154], [542, 154]], out.Cout);
     drawGateSymbol(svg, 'XOR', 188, 75, axorb);
-    drawGateSymbol(svg, 'XOR', 380, 62, out.Sum);
-    drawGateSymbol(svg, 'AND', 300, 112, cinaxorb);
-    drawGateSymbol(svg, 'AND', 300, 178, aandb);
-    drawGateSymbol(svg, 'OR', 470, 146, out.Cout);
-    drawPinBadge(svg, 45, 64, 'A', v.A);
-    drawPinBadge(svg, 45, 86, 'B', v.B);
-    drawPinBadge(svg, 45, 145, 'C', v.Cin);
-    drawPinBadge(svg, 560, 62, 'S', out.Sum);
-    drawPinBadge(svg, 560, 146, 'Co', out.Cout);
+    drawGateSymbol(svg, 'XOR', 380, 56, out.Sum);
+    drawGateSymbol(svg, 'AND', 300, 122, cinaxorb);
+    drawGateSymbol(svg, 'AND', 300, 186, aandb);
+    drawGateSymbol(svg, 'OR', 470, 154, out.Cout);
+    drawPinBadge(svg, 45, 46, 'A', v.A);
+    drawPinBadge(svg, 45, 92, 'B', v.B);
+    drawPinBadge(svg, 45, 148, 'C', v.Cin);
+    drawPinBadge(svg, 560, 56, 'S', out.Sum);
+    drawPinBadge(svg, 560, 154, 'Co', out.Cout);
   }
 
   function drawLockSvg(v, out) {
@@ -1103,16 +1118,16 @@
       var expected = comboState.lockCode[idx];
       var sig = v[k];
       if (expected === 0) {
-        drawWire(svg, [[70, y], [190, y]], sig);
+        drawWire(svg, [[66, y], [190, y]], sig);
         var inv = sig ? 0 : 1;
         drawWire(svg, [[236, y], [340, y], [340, 100 + idx * 12], [380, 100 + idx * 12]], inv);
         drawGateSymbol(svg, 'NOT', 210, y, inv);
       } else {
-        drawWire(svg, [[70, y], [340, y], [340, 100 + idx * 12], [380, 100 + idx * 12]], sig);
+        drawWire(svg, [[66, y], [340, y], [340, 100 + idx * 12], [380, 100 + idx * 12]], sig);
       }
       drawPinBadge(svg, 48, y, k, sig);
     });
-    drawWire(svg, [[432, 118], [520, 118]], out.UNLOCK);
+    drawWire(svg, [[432, 118], [526, 118]], out.UNLOCK);
     drawGateSymbol(svg, 'AND', 406, 118, out.UNLOCK, '4-IN');
     drawPinBadge(svg, 545, 118, 'OK', out.UNLOCK);
   }
@@ -1302,18 +1317,18 @@
     if (svg) {
       svg.innerHTML = '';
       if (seqState.mode === 'dff') {
-        drawWire(svg, [[90, 92], [248, 92]], seqState.dInput);
-        drawWire(svg, [[324, 92], [500, 92]], seqState.q[0]);
-        drawWire(svg, [[180, 145], [248, 145]], 1);
+        drawWire(svg, [[88, 82], [195, 82], [195, 88], [248, 88]], seqState.dInput);
+        drawWire(svg, [[324, 88], [500, 88]], seqState.q[0]);
+        drawWire(svg, [[92, 124], [195, 124], [195, 121], [248, 121]], 1);
         drawDffBox(svg, 248, 56, 'D-FF', seqState.dInput, seqState.q[0]);
-        drawPinBadge(svg, 68, 92, 'D', seqState.dInput);
-        drawPinBadge(svg, 160, 145, 'CLK', 1);
-        drawPinBadge(svg, 520, 92, 'Q', seqState.q[0]);
+        drawPinBadge(svg, 68, 82, 'D', seqState.dInput);
+        drawPinBadge(svg, 68, 124, 'CLK', 1);
+        drawPinBadge(svg, 520, 88, 'Q', seqState.q[0]);
       } else {
         var totalFF = countBits;
         var gap = totalFF === 3 ? 165 : 132;
         var xStart = totalFF === 3 ? 95 : 58;
-        drawWire(svg, [[25, 168], [xStart + (totalFF - 1) * gap, 168]], 1); // Shared CLK bus
+        drawWire(svg, [[25, 168], [xStart + (totalFF - 1) * gap - 16, 168]], 1); // Shared CLK bus
         for (var idx = 0; idx < totalFF; idx++) {
           var bitIdx = totalFF - 1 - idx; // MSB on left
           var bx = xStart + idx * gap;
@@ -1373,8 +1388,14 @@
     var canvas = document.getElementById('seqWaveCanvas');
     if (!canvas || !canvas.parentElement) return;
     var ctx = canvas.getContext('2d');
-    var w = canvas.width = canvas.parentElement.clientWidth || 540;
-    var h = canvas.height = 185;
+    var w = canvas.parentElement.clientWidth || 540;
+    var h = 185;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#060911';
     ctx.fillRect(0, 0, w, h);
 
@@ -1389,10 +1410,10 @@
     }
 
     var hist = seqState.history;
-    var leftPad = 56;
+    var leftPad = 50;
     var headerH = 22;
     var rowH = (h - headerH - 4) / tracks.length;
-    var colW = Math.max(24, (w - leftPad - 10) / Math.max(8, hist.length));
+    var colW = Math.max(16, (w - leftPad - 8) / Math.max(8, hist.length));
 
     ctx.fillStyle = '#0F172A';
     ctx.fillRect(0, 0, leftPad, h);
