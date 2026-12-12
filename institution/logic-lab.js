@@ -51,61 +51,76 @@
     var g = elSvg('g', { transform: 'translate(' + x + ',' + y + ')' });
 
     if (type === 'AND' || type === 'NAND') {
+      var bodyEnd = type === 'NAND' ? 20 : 28;
       g.appendChild(elSvg('path', {
-        d: 'M 0 0 L 28 0 A 22 22 0 0 1 28 44 L 0 44 Z',
+        d: 'M 0 0 L ' + bodyEnd + ' 0 A 22 22 0 0 1 ' + bodyEnd + ' 44 L 0 44 Z',
         fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2', 'stroke-linejoin': 'round'
       }));
       if (type === 'NAND') {
         g.appendChild(elSvg('circle', {
-          cx: 55, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
+          cx: 47, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
       g.appendChild(elSvg('text', {
-        x: 22, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
+        x: bodyEnd - 2, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
         fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
       }, type));
     } else if (type === 'OR' || type === 'NOR') {
       g.appendChild(elSvg('path', {
-        d: 'M 0 0 Q 13 22 0 44 L 20 44 Q 42 44 52 22 Q 42 0 20 0 Z',
+        d: 'M 0 11 L 6 11 M 0 33 L 6 33',
+        fill: 'none', stroke: stroke, 'stroke-width': '2.2', 'stroke-linecap': 'round'
+      }));
+      var orEnd = type === 'NOR' ? 43 : 52;
+      g.appendChild(elSvg('path', {
+        d: 'M 0 0 Q 13 22 0 44 L 18 44 Q 36 44 ' + orEnd + ' 22 Q 36 0 18 0 Z',
         fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2', 'stroke-linejoin': 'round'
       }));
       if (type === 'NOR') {
         g.appendChild(elSvg('circle', {
-          cx: 56.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
+          cx: 47.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
       g.appendChild(elSvg('text', {
-        x: 25, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
+        x: orEnd * 0.48, y: 26, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
         fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
       }, type));
     } else if (type === 'XOR' || type === 'XNOR') {
       g.appendChild(elSvg('path', {
-        d: 'M -6 0 Q 7 22 -6 44',
+        d: 'M 0 11 L 7 11 M 0 33 L 7 33',
         fill: 'none', stroke: stroke, 'stroke-width': '2.2', 'stroke-linecap': 'round'
       }));
       g.appendChild(elSvg('path', {
-        d: 'M 2 0 Q 15 22 2 44 L 22 44 Q 42 44 52 22 Q 42 0 22 0 Z',
+        d: 'M -3 0 Q 9 22 -3 44',
+        fill: 'none', stroke: stroke, 'stroke-width': '2.2', 'stroke-linecap': 'round'
+      }));
+      var xEnd = type === 'XNOR' ? 43 : 52;
+      g.appendChild(elSvg('path', {
+        d: 'M 3 0 Q 15 22 3 44 L 19 44 Q 36 44 ' + xEnd + ' 22 Q 36 0 19 0 Z',
         fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2', 'stroke-linejoin': 'round'
       }));
       if (type === 'XNOR') {
         g.appendChild(elSvg('circle', {
-          cx: 56.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
+          cx: 47.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
         }));
       }
       g.appendChild(elSvg('text', {
-        x: 27, y: 26, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': '800',
+        x: xEnd * 0.52, y: 26, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': '800',
         fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
       }, type));
     } else if (type === 'NOT') {
       g.appendChild(elSvg('path', {
-        d: 'M 6 6 L 38 22 L 6 38 Z',
+        d: 'M 0 22 L 7 22 M 48 22 L 52 22',
+        fill: 'none', stroke: stroke, 'stroke-width': '2.2', 'stroke-linecap': 'round'
+      }));
+      g.appendChild(elSvg('path', {
+        d: 'M 7 6 L 39 22 L 7 38 Z',
         fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2', 'stroke-linejoin': 'round'
       }));
       g.appendChild(elSvg('circle', {
-        cx: 43, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
+        cx: 43.5, cy: 22, r: 4.5, fill: c.gateFill, stroke: stroke, 'stroke-width': '2.2'
       }));
       g.appendChild(elSvg('text', {
-        x: 19, y: 25, 'text-anchor': 'middle', 'font-size': '8.5px', 'font-weight': '800',
+        x: 20, y: 25, 'text-anchor': 'middle', 'font-size': '8.5px', 'font-weight': '800',
         fill: c.muted, 'font-family': 'JetBrains Mono, monospace'
       }, 'NOT'));
     }
@@ -550,9 +565,9 @@
     }
     mount.querySelectorAll('.lab-ref-svg').forEach(function (el) {
       var gType = el.getAttribute('data-ref-gate');
-      drawWire(el, [[4, gType === 'NOT' ? 27 : 18], [32, gType === 'NOT' ? 27 : 18]], 0);
-      if (gType !== 'NOT') drawWire(el, [[4, 36], [32, 36]], 0);
-      drawWire(el, [[64, 27], [86, 27]], 0);
+      drawWire(el, [[4, gType === 'NOT' ? 27 : 16], [19, gType === 'NOT' ? 27 : 16]], 0);
+      if (gType !== 'NOT') drawWire(el, [[4, 38], [19, 38]], 0);
+      drawWire(el, [[71, 27], [86, 27]], 0);
       drawGateSymbol(el, gType, 45, 27, 0);
     });
 
@@ -1029,21 +1044,21 @@
     var sNot = v.S ? 0 : 1;
     var topAnd = (sNot && v.A) ? 1 : 0;
     var botAnd = (v.S && v.B) ? 1 : 0;
-    drawWire(svg, [[65, 50], [120, 50], [120, 145], [294, 145]], v.S); // S -> bottom AND
-    drawWire(svg, [[120, 60], [160, 60]], v.S); // S -> NOT
-    drawWire(svg, [[204, 60], [294, 60]], sNot); // S' -> top AND
-    drawWire(svg, [[65, 86], [294, 86]], v.A); // A -> top AND
-    drawWire(svg, [[65, 174], [294, 174]], v.B); // B -> bottom AND
-    drawWire(svg, [[346, 73], [400, 73], [400, 102], [442, 102]], topAnd);
-    drawWire(svg, [[346, 160], [400, 160], [400, 128], [442, 128]], botAnd);
+    drawWire(svg, [[65, 50], [120, 50], [120, 149], [294, 149]], v.S); // S -> bottom AND top pin
+    drawWire(svg, [[120, 50], [120, 60], [154, 60]], v.S); // S -> NOT
+    drawWire(svg, [[206, 60], [294, 60], [294, 62]], sNot); // S' -> top AND
+    drawWire(svg, [[65, 84], [294, 84]], v.A); // A -> top AND bottom pin
+    drawWire(svg, [[65, 171], [294, 171]], v.B); // B -> bottom AND bottom pin
+    drawWire(svg, [[346, 73], [400, 73], [400, 104], [444, 104]], topAnd);
+    drawWire(svg, [[346, 160], [400, 160], [400, 126], [444, 126]], botAnd);
     drawWire(svg, [[496, 115], [548, 115]], out.Y);
     drawGateSymbol(svg, 'NOT', 180, 60, sNot);
     drawGateSymbol(svg, 'AND', 320, 73, topAnd);
     drawGateSymbol(svg, 'AND', 320, 160, botAnd);
     drawGateSymbol(svg, 'OR', 470, 115, out.Y);
     drawPinBadge(svg, 46, 50, 'S', v.S);
-    drawPinBadge(svg, 46, 86, 'A', v.A);
-    drawPinBadge(svg, 46, 174, 'B', v.B);
+    drawPinBadge(svg, 46, 84, 'A', v.A);
+    drawPinBadge(svg, 46, 171, 'B', v.B);
     drawPinBadge(svg, 560, 115, 'Y', out.Y);
   }
 
@@ -1054,16 +1069,16 @@
     var axorb = v.A ^ v.B;
     var aandb = v.A & v.B;
     var cinaxorb = v.Cin & axorb;
-    drawWire(svg, [[65, 55], [160, 55]], v.A);
-    drawWire(svg, [[65, 95], [160, 95]], v.B);
-    drawWire(svg, [[110, 55], [110, 165], [274, 165]], v.A);
-    drawWire(svg, [[132, 95], [132, 190], [274, 190]], v.B);
-    drawWire(svg, [[215, 75], [274, 75], [274, 52], [354, 52]], axorb);
-    drawWire(svg, [[250, 75], [250, 120], [274, 120]], axorb);
-    drawWire(svg, [[65, 145], [240, 145], [240, 100], [274, 100]], v.Cin);
-    drawWire(svg, [[240, 145], [240, 72], [354, 72]], v.Cin);
-    drawWire(svg, [[328, 112], [442, 112], [442, 134]], cinaxorb);
-    drawWire(svg, [[328, 178], [442, 178], [442, 158]], aandb);
+    drawWire(svg, [[65, 64], [162, 64]], v.A);
+    drawWire(svg, [[65, 86], [162, 86]], v.B);
+    drawWire(svg, [[105, 64], [105, 167], [274, 167]], v.A);
+    drawWire(svg, [[132, 86], [132, 189], [274, 189]], v.B);
+    drawWire(svg, [[214, 75], [274, 75], [274, 51], [354, 51]], axorb);
+    drawWire(svg, [[250, 75], [250, 123], [274, 123]], axorb);
+    drawWire(svg, [[65, 145], [238, 145], [238, 101], [274, 101]], v.Cin);
+    drawWire(svg, [[238, 145], [238, 73], [354, 73]], v.Cin);
+    drawWire(svg, [[326, 112], [410, 112], [410, 135], [444, 135]], cinaxorb);
+    drawWire(svg, [[326, 178], [410, 178], [410, 157], [444, 157]], aandb);
     drawWire(svg, [[406, 62], [542, 62]], out.Sum);
     drawWire(svg, [[496, 146], [542, 146]], out.Cout);
     drawGateSymbol(svg, 'XOR', 188, 75, axorb);
@@ -1071,8 +1086,8 @@
     drawGateSymbol(svg, 'AND', 300, 112, cinaxorb);
     drawGateSymbol(svg, 'AND', 300, 178, aandb);
     drawGateSymbol(svg, 'OR', 470, 146, out.Cout);
-    drawPinBadge(svg, 45, 55, 'A', v.A);
-    drawPinBadge(svg, 45, 95, 'B', v.B);
+    drawPinBadge(svg, 45, 64, 'A', v.A);
+    drawPinBadge(svg, 45, 86, 'B', v.B);
     drawPinBadge(svg, 45, 145, 'C', v.Cin);
     drawPinBadge(svg, 560, 62, 'S', out.Sum);
     drawPinBadge(svg, 560, 146, 'Co', out.Cout);
