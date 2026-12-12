@@ -160,20 +160,21 @@
 
   function drawPinBadge(parent, x, y, label, val) {
     var c = themeColors();
+    var isClk = (val === 'clk');
     var isNeutral = (val === null || val === undefined);
-    var on = !isNeutral && !!val;
-    var txt = isNeutral ? String(label) : (label + '=' + (on ? '1' : '0'));
+    var on = !isNeutral && !isClk && !!val;
+    var txt = isClk ? String(label) : (isNeutral ? String(label) : (label + '=' + (on ? '1' : '0')));
     var w = Math.max(42, Math.round(txt.length * 7.6 + 14));
     parent.appendChild(elSvg('rect', {
       x: x - w / 2, y: y - 13, width: w, height: 26, rx: 6,
-      fill: on ? (isDark() ? '#14532d' : '#dcfce7') : c.gateFill,
-      stroke: on ? c.hi : c.gateStroke, 'stroke-width': '1.8'
+      fill: isClk ? (isDark() ? 'rgba(14,165,233,0.16)' : '#e0f2fe') : (on ? (isDark() ? '#14532d' : '#dcfce7') : c.gateFill),
+      stroke: isClk ? c.accent : (on ? c.hi : c.gateStroke), 'stroke-width': '1.8'
     }));
     parent.appendChild(elSvg('text', {
       x: x, y: y + 4, 'text-anchor': 'middle',
       'font-size': '11.5px', 'font-weight': '800',
       'font-family': 'JetBrains Mono, monospace',
-      fill: on ? c.hi : c.text
+      fill: isClk ? c.accent : (on ? c.hi : c.text)
     }, txt));
   }
 
@@ -1229,6 +1230,34 @@
     }
   }
 
+  function drawClockWire(parent, points) {
+    var c = themeColors();
+    var d = 'M ' + points[0][0] + ' ' + points[0][1];
+    for (var i = 1; i < points.length; i++) {
+      d += ' L ' + points[i][0] + ' ' + points[i][1];
+    }
+    parent.appendChild(elSvg('path', {
+      d: d, fill: 'none', stroke: c.accent, 'stroke-width': '2',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    }));
+  }
+
+  function drawJunctionDot(parent, x, y, bitVal, isClock) {
+    var c = themeColors();
+    parent.appendChild(elSvg('circle', {
+      cx: x, cy: y, r: 3.2,
+      fill: isClock ? c.accent : (bitVal ? c.hi : c.gateStroke)
+    }));
+  }
+
+  function drawMiniGate(parent, type, cx, cy, outVal) {
+    var wrap = elSvg('g', {
+      transform: 'translate(' + cx + ',' + cy + ') scale(0.72) translate(' + (-cx) + ',' + (-cy) + ')'
+    });
+    drawGateSymbol(wrap, type, cx, cy, outVal, '', false);
+    parent.appendChild(wrap);
+  }
+
   function drawDffBox(parent, x, y, label, dVal, qVal) {
     var c = themeColors();
     var g = elSvg('g', { transform: 'translate(' + x + ',' + y + ')' });
@@ -1379,48 +1408,228 @@
     if (svg) {
       svg.innerHTML = '';
       if (seqState.mode === 'dff') {
+        svg.setAttribute('viewBox', '0 0 600 200');
         drawWire(svg, [[88, 82], [195, 82], [195, 88], [248, 88]], seqState.dInput);
         drawWire(svg, [[324, 88], [500, 88]], seqState.q[0]);
-        drawWire(svg, [[92, 124], [195, 124], [195, 121], [248, 121]], 1);
+        drawClockWire(svg, [[92, 124], [195, 124], [195, 121], [248, 121]]);
         drawDffBox(svg, 248, 56, 'D-FF', seqState.dInput, seqState.q[0]);
         drawPinBadge(svg, 68, 82, 'D', seqState.dInput);
-        drawPinBadge(svg, 68, 124, 'CLK', 1);
+        drawPinBadge(svg, 68, 124, 'CLK ↑', 'clk');
         drawPinBadge(svg, 520, 88, 'Q', seqState.q[0]);
       } else if (seqState.mode === 'johnson') {
+        svg.setAttribute('viewBox', '0 0 620 205');
         var jGap = 132;
         var jStart = 58;
-        drawWire(svg, [[25, 168], [jStart + 3 * jGap - 16, 168]], 1); // Shared CLK bus
+        drawClockWire(svg, [[52, 170], [jStart + 3 * jGap - 16, 170]]); // Shared CLK bus
         // Inverted Q0' -> D3 feedback along top
         var q0Bar = seqState.q[0] ? 0 : 1;
-        drawWire(svg, [[jStart + 3 * jGap + 76, 124], [564, 124], [564, 28], [32, 28], [32, 92], [jStart, 92]], q0Bar);
+        drawWire(svg, [[jStart + 3 * jGap + 76, 118], [604, 118], [604, 24], [32, 24], [32, 86], [jStart, 86]], q0Bar);
         svg.appendChild(elSvg('text', {
-          x: 300, y: 18, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '700',
+          x: 310, y: 15, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '700',
           'font-family': 'JetBrains Mono, monospace', fill: q0Bar ? themeColors().hi : themeColors().muted
         }, 'Twisted Feedback: Q0\' → D3 (Inverts Every Half Cycle)'));
         for (var jIdx = 0; jIdx < 4; jIdx++) {
           var bIdx = 3 - jIdx; // Q3 on left .. Q0 on right
           var jbx = jStart + jIdx * jGap;
           if (jIdx < 3) {
-            drawWire(svg, [[jbx + 76, 92], [jbx + jGap, 92]], seqState.q[bIdx]);
+            drawWire(svg, [[jbx + 76, 86], [jbx + jGap, 86]], seqState.q[bIdx]);
           } else {
-            drawWire(svg, [[jbx + 76, 92], [jbx + 96, 92]], seqState.q[bIdx]);
+            drawWire(svg, [[jbx + 76, 86], [548, 86]], seqState.q[bIdx]);
           }
-          drawWire(svg, [[jbx - 16, 168], [jbx - 16, 121], [jbx, 121]], 1);
-          drawDffBox(svg, jbx, 56, 'FF' + bIdx, nextQ[bIdx], seqState.q[bIdx]);
+          drawClockWire(svg, [[jbx - 16, 170], [jbx - 16, 119], [jbx, 119]]);
+          if (jIdx > 0 && jIdx < 3) drawJunctionDot(svg, jbx - 16, 170, 1, true);
+          drawDffBox(svg, jbx, 54, 'FF' + bIdx, nextQ[bIdx], seqState.q[bIdx]);
         }
+        drawPinBadge(svg, 34, 170, 'CLK ↑', 'clk');
+        drawPinBadge(svg, 566, 86, 'Q0', seqState.q[0]);
+      } else if (seqState.mode === 'bin3') {
+        svg.setAttribute('viewBox', '0 0 680 255');
+        var bq0 = seqState.q[0], bq1 = seqState.q[1], bq2 = seqState.q[2];
+        var bq0Bar = bq0 ? 0 : 1;
+        var bq1And0 = bq1 & bq0;
+        var bBy = 54;
+        var bx2 = 165, bx1 = 345, bx0 = 525;
+
+        // Clock distribution (accent blue)
+        drawClockWire(svg, [[56, 154], [bx0 - 16, 154]]);
+        [bx2, bx1, bx0].forEach(function (bx, k) {
+          drawClockWire(svg, [[bx - 16, 154], [bx - 16, 119], [bx, 119]]);
+          if (k > 0 && k < 2) drawJunctionDot(svg, bx - 16, 154, 1, true);
+        });
+
+        // FF0: D0 = Q0'
+        drawWire(svg, [[bx0 + 76, 118], [638, 118], [638, 170], [484, 170], [484, 86], [bx0, 86]], bq0Bar);
+        // Q0 output + bottom bus y=220 -> XOR1 & AND1
+        drawWire(svg, [[bx0 + 76, 86], [618, 86], [618, 22]], bq0);
+        drawWire(svg, [[618, 86], [618, 220], [201, 220]], bq0);
+        drawJunctionDot(svg, 618, 86, bq0, false);
+        drawWire(svg, [[268, 220], [268, 94], [282, 94]], bq0);
+        drawJunctionDot(svg, 268, 220, bq0, false);
+
+        // Q1 output + bottom bus y=204 -> XOR1 & AND1
+        drawWire(svg, [[bx1 + 76, 86], [438, 86], [438, 22]], bq1);
+        drawWire(svg, [[438, 86], [438, 204], [201, 204]], bq1);
+        drawJunctionDot(svg, 438, 86, bq1, false);
+        drawWire(svg, [[278, 204], [278, 78], [282, 78]], bq1);
+        drawJunctionDot(svg, 278, 204, bq1, false);
+
+        // Q2 output + bus y=186 -> XOR2
+        drawWire(svg, [[bx2 + 76, 86], [258, 86], [258, 22]], bq2);
+        drawWire(svg, [[258, 86], [258, 186], [74, 186], [74, 78], [97, 78]], bq2);
+        drawJunctionDot(svg, 258, 86, bq2, false);
+
+        // AND1(Q1*Q0) -> XOR2
+        drawWire(svg, [[239, 212], [252, 212], [252, 236], [84, 236], [84, 94], [97, 94]], bq1And0);
+        // XOR2 -> FF2.D, XOR1 -> FF1.D
+        drawWire(svg, [[135, 86], [bx2, 86]], nextQ[2]);
+        drawWire(svg, [[319, 86], [bx1, 86]], nextQ[1]);
+
+        drawMiniGate(svg, 'XOR', 116, 86, nextQ[2]);
+        drawMiniGate(svg, 'XOR', 300, 86, nextQ[1]);
+        drawMiniGate(svg, 'AND', 220, 212, bq1And0);
+        drawDffBox(svg, bx2, bBy, 'FF2', nextQ[2], bq2);
+        drawDffBox(svg, bx1, bBy, 'FF1', nextQ[1], bq1);
+        drawDffBox(svg, bx0, bBy, 'FF0', nextQ[0], bq0);
+        drawPinBadge(svg, 34, 154, 'CLK ↑', 'clk');
+        drawPinBadge(svg, 258, 20, 'Q2', bq2);
+        drawPinBadge(svg, 438, 20, 'Q1', bq1);
+        drawPinBadge(svg, 618, 20, 'Q0', bq0);
+      } else if (seqState.mode === 'traffic') {
+        svg.setAttribute('viewBox', '0 0 650 232');
+        var tq0 = seqState.q[0], tq1 = seqState.q[1];
+        var tq0Bar = tq0 ? 0 : 1;
+        var txorVal = tq1 ^ tq0;
+        var tBy = 54, tx1 = 165, tx0 = 385;
+
+        drawClockWire(svg, [[56, 152], [tx0 - 16, 152]]);
+        [tx1, tx0].forEach(function (bx, k) {
+          drawClockWire(svg, [[bx - 16, 152], [bx - 16, 119], [bx, 119]]);
+          if (k === 0) drawJunctionDot(svg, bx - 16, 152, 1, true);
+        });
+
+        // FF0 Q' -> FF0 D (always alternates unless Emergency)
+        drawWire(svg, [[tx0 + 76, 118], [480, 118], [480, 168], [352, 168], [352, 86], [tx0, 86]], tq0Bar);
+        // FF1 Q -> Q1 badge + XOR top + Decoder
+        drawWire(svg, [[tx1 + 76, 86], [262, 86], [262, 22]], tq1);
+        drawWire(svg, [[262, 86], [262, 184], [74, 184], [74, 78], [97, 78]], tq1);
+        drawWire(svg, [[262, 184], [516, 184], [516, 74], [536, 74]], tq1);
+        drawJunctionDot(svg, 262, 86, tq1, false);
+        drawJunctionDot(svg, 262, 184, tq1, false);
+
+        // FF0 Q -> Q0 badge + Decoder + XOR bottom
+        drawWire(svg, [[tx0 + 76, 86], [536, 86]], tq0);
+        drawWire(svg, [[496, 86], [496, 22]], tq0);
+        drawWire(svg, [[496, 86], [496, 202], [84, 202], [84, 94], [97, 94]], tq0);
+        drawJunctionDot(svg, 496, 86, tq0, false);
+
+        drawWire(svg, [[135, 86], [tx1, 86]], tq1 ^ tq0);
+        drawMiniGate(svg, 'XOR', 116, 86, tq1 ^ tq0);
+        drawDffBox(svg, tx1, tBy, 'FF1', nextQ[1], tq1);
+        drawDffBox(svg, tx0, tBy, 'FF0', nextQ[0], tq0);
+
+        // Combinational Decoder Box
+        var dc = themeColors();
+        var decBox = elSvg('g', { transform: 'translate(536,52)' });
+        decBox.appendChild(elSvg('rect', {
+          x: 0, y: 0, width: 102, height: 86, rx: 8,
+          fill: dc.gateFill, stroke: seqState.emergOverride ? '#ef4444' : dc.accent, 'stroke-width': '2'
+        }));
+        decBox.appendChild(elSvg('text', { x: 51, y: 20, 'text-anchor': 'middle', 'font-size': '9.5px', 'font-weight': '800', fill: dc.accent }, 'DECODER'));
+        decBox.appendChild(elSvg('text', { x: 8, y: 26, 'font-size': '9px', 'font-weight': '700', fill: dc.muted }, 'Q1'));
+        decBox.appendChild(elSvg('text', { x: 8, y: 38, 'font-size': '9px', 'font-weight': '700', fill: dc.muted }, 'Q0'));
+        decBox.appendChild(elSvg('text', { x: 51, y: 56, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800', 'font-family': 'JetBrains Mono,monospace', fill: seqState.emergOverride ? '#ef4444' : dc.hi }, seqState.emergOverride ? 'ALL RED' : ('S' + decVal + ' LIGHTS')));
+        decBox.appendChild(elSvg('text', { x: 51, y: 74, 'text-anchor': 'middle', 'font-size': '9px', 'font-weight': '700', fill: dc.muted }, 'N-S & E-W'));
+        svg.appendChild(decBox);
+
+        drawPinBadge(svg, 34, 152, 'CLK ↑', 'clk');
+        drawPinBadge(svg, 262, 20, 'Q1', tq1);
+        drawPinBadge(svg, 496, 20, 'Q0', tq0);
       } else {
-        var totalFF = countBits;
-        var gap = totalFF === 2 ? 228 : (totalFF === 3 ? 165 : 132);
-        var xStart = totalFF === 2 ? 148 : (totalFF === 3 ? 95 : 58);
-        drawWire(svg, [[25, 168], [xStart + (totalFF - 1) * gap - 16, 168]], 1); // Shared CLK bus
-        for (var idx = 0; idx < totalFF; idx++) {
-          var bitIdx = totalFF - 1 - idx; // MSB on left
-          var bx = xStart + idx * gap;
-          drawWire(svg, [[bx - 22, 92], [bx, 92]], nextQ[bitIdx]);
-          drawWire(svg, [[bx + 76, 92], [bx + 96, 92]], seqState.q[bitIdx]);
-          drawWire(svg, [[bx - 16, 168], [bx - 16, 121], [bx, 121]], 1);
-          drawDffBox(svg, bx, 56, 'FF' + bitIdx, nextQ[bitIdx], seqState.q[bitIdx]);
-        }
+        // Decade Counter (0-9): Complete connected next-state logic D3..D0
+        svg.setAttribute('viewBox', '0 0 770 286');
+        var q0 = seqState.q[0], q1 = seqState.q[1], q2 = seqState.q[2], q3 = seqState.q[3];
+        var q0Bar = q0 ? 0 : 1;
+        var q3Bar = q3 ? 0 : 1;
+        var q1x0 = q1 ^ q0;
+        var q1a0 = q1 & q0;
+        var q3aq0b = q3 & q0Bar;
+        var q2a1a0 = q2 & q1 & q0;
+        var dBy = 48;
+        var x3 = 142, x2 = 320, x1 = 508, x0 = 650;
+
+        // Clock Distribution (accent blue) y=148
+        drawClockWire(svg, [[54, 148], [x0 - 14, 148]]);
+        [x3, x2, x1, x0].forEach(function (bx, k) {
+          drawClockWire(svg, [[bx - 14, 148], [bx - 14, 113], [bx, 113]]);
+          if (k > 0 && k < 3) drawJunctionDot(svg, bx - 14, 148, 1, true);
+        });
+
+        // Bus 1: Q0' (y=170) -> FF0.D & D3 AND_3A
+        drawWire(svg, [[x0 + 76, 112], [754, 112], [754, 170], [16, 170], [16, 42], [35, 42]], q0Bar);
+        drawWire(svg, [[620, 170], [620, 80], [x0, 80]], q0Bar);
+        drawJunctionDot(svg, 620, 170, q0Bar, false);
+
+        // Bus 2: Q0 (y=188) -> Q0 badge (centered over FF0), XOR_1(434,44), AND_2(252,44), AND_3B(54,104)
+        drawWire(svg, [[x0 + 76, 80], [740, 80], [740, 18], [710, 18]], q0);
+        drawWire(svg, [[740, 80], [740, 188], [32, 188], [32, 111], [35, 111]], q0);
+        drawJunctionDot(svg, 740, 80, q0, false);
+        drawWire(svg, [[411, 188], [411, 52], [415, 52]], q0); // to XOR_1 bot pin
+        drawJunctionDot(svg, 411, 188, q0, false);
+        drawWire(svg, [[232, 188], [232, 52], [234, 52]], q0); // to AND_2 bot pin
+        drawJunctionDot(svg, 232, 188, q0, false);
+
+        // Bus 3: Q1 (y=206) -> Q1 badge (centered over FF1), XOR_1, AND_2, AND_3B
+        drawWire(svg, [[x1 + 76, 80], [596, 80], [596, 18], [568, 18]], q1);
+        drawWire(svg, [[596, 80], [596, 206], [28, 206], [28, 104], [35, 104]], q1);
+        drawJunctionDot(svg, 596, 80, q1, false);
+        drawWire(svg, [[406, 206], [406, 36], [415, 36]], q1); // to XOR_1 top pin
+        drawJunctionDot(svg, 406, 206, q1, false);
+        drawWire(svg, [[228, 206], [228, 36], [234, 36]], q1); // to AND_2 top pin
+        drawJunctionDot(svg, 228, 206, q1, false);
+
+        // Bus 4: Q2 (y=224) -> Q2 badge (centered over FF2), XOR_2, AND_3B
+        drawWire(svg, [[x2 + 76, 80], [400, 80], [400, 18], [380, 18]], q2);
+        drawWire(svg, [[400, 80], [400, 224], [10, 224], [10, 97], [35, 97]], q2);
+        drawJunctionDot(svg, 400, 80, q2, false);
+        drawWire(svg, [[276, 224], [276, 88], [280, 88]], q2); // to XOR_2 bot pin
+        drawJunctionDot(svg, 276, 224, q2, false);
+
+        // Bus 5: Q3 (y=242) -> Q3 badge (centered over FF3), AND_3A
+        drawWire(svg, [[x3 + 76, 80], [222, 80], [222, 18], [202, 18]], q3);
+        drawWire(svg, [[222, 80], [222, 242], [22, 242], [22, 58], [35, 58]], q3);
+        drawJunctionDot(svg, 222, 80, q3, false);
+
+        // Bus 6: Q3' (y=260) -> AND_1 bottom
+        drawWire(svg, [[x3 + 76, 112], [220, 112], [220, 260], [454, 260], [454, 88], [460, 88]], q3Bar);
+
+        // Gate-to-gate & gate-to-D wires
+        drawWire(svg, [[73, 50], [84, 50], [84, 72], [92, 72]], q3aq0b);
+        drawWire(svg, [[73, 104], [84, 104], [84, 88], [92, 88]], q2a1a0);
+        drawWire(svg, [[130, 80], [x3, 80]], nextQ[3]); // D3
+        drawWire(svg, [[270, 44], [274, 44], [274, 72], [280, 72]], q1a0);
+        drawWire(svg, [[318, 80], [x2, 80]], nextQ[2]); // D2
+        drawWire(svg, [[453, 44], [456, 44], [456, 72], [460, 72]], q1x0);
+        drawWire(svg, [[497, 80], [x1, 80]], nextQ[1]); // D1
+
+        // Draw Logic Gates & Flip-Flops
+        drawMiniGate(svg, 'AND', 54, 50, q3aq0b);
+        drawMiniGate(svg, 'AND', 54, 104, q2a1a0);
+        drawMiniGate(svg, 'OR', 111, 80, nextQ[3]);
+        drawMiniGate(svg, 'AND', 252, 44, q1a0);
+        drawMiniGate(svg, 'XOR', 299, 80, nextQ[2]);
+        drawMiniGate(svg, 'XOR', 434, 44, q1x0);
+        drawMiniGate(svg, 'AND', 478, 80, nextQ[1]);
+
+        drawDffBox(svg, x3, dBy, 'FF3', nextQ[3], q3);
+        drawDffBox(svg, x2, dBy, 'FF2', nextQ[2], q2);
+        drawDffBox(svg, x1, dBy, 'FF1', nextQ[1], q1);
+        drawDffBox(svg, x0, dBy, 'FF0', nextQ[0], q0);
+
+        drawPinBadge(svg, 32, 148, 'CLK ↑', 'clk');
+        drawPinBadge(svg, x3 + 38, 18, 'Q3', q3);
+        drawPinBadge(svg, x2 + 38, 18, 'Q2', q2);
+        drawPinBadge(svg, x1 + 38, 18, 'Q1', q1);
+        drawPinBadge(svg, x0 + 38, 18, 'Q0', q0);
       }
     }
 
