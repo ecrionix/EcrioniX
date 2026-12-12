@@ -218,7 +218,7 @@
   <div style="display:flex;gap:0.8rem;align-items:center">
     <button class="btn btn-secondary" onclick="toggleAdminTheme()" id="adminThemeToggleBtn">🌓 Mode</button>
     <a href="/admin/revenue/" class="btn btn-secondary" style="text-decoration:none">📊 Revenue</a>
-    <a href="/admin/institution/" class="btn btn-secondary" style="text-decoration:none">🎓 Institution Login</a>
+    <a href="/admin/institution/" class="btn btn-secondary" style="text-decoration:none">🎓 Institution Users</a>
     <a href="/premium-course/community/" class="btn btn-primary" style="text-decoration:none">💬 Community</a>
     <button class="btn btn-danger" onclick="logout()">Logout</button>
   </div>
@@ -287,6 +287,45 @@
             <tr id="tblHeaderRow"></tr>
           </thead>
           <tbody id="tblBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Institution Portal Users Tracking -->
+    <div class="card" id="institutionUsersCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.85rem">
+        <div>
+          <h2 style="margin:0;border:none;padding-bottom:0">🎓 Institution Portal Users (Auto-Approved)</h2>
+          <p style="color:var(--sl);font-size:0.84rem;margin:0.25rem 0 0" id="instSummaryText">Loading institution access logs...</p>
+        </div>
+        <a href="/admin/institution/" class="btn btn-secondary" style="text-decoration:none">Open Full Institution Console &rarr;</a>
+      </div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem">
+        <input type="text" id="instUserSearch" placeholder="Search institution users by name, email, or school..." style="flex:1;min-width:220px;padding:0.65rem 0.85rem;border:1px solid var(--input-border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:0.88rem">
+        <select id="instUserFilter" style="padding:0.65rem 0.85rem;border:1px solid var(--input-border);border-radius:6px;background:var(--input-bg);color:var(--text);font-size:0.88rem">
+          <option value="all">All Statuses</option>
+          <option value="approved">Active Only</option>
+          <option value="removed">Removed Only</option>
+          <option value="pending">Pending Only</option>
+        </select>
+      </div>
+      <div class="row-count" id="instRowCount"></div>
+      <div class="tbl-wrap">
+        <table class="data-tbl">
+          <thead>
+            <tr>
+              <th><div class="th-inner" style="cursor:default"><span>Name</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Email</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Institution</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Logins</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Last Login</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Status</span></div></th>
+              <th><div class="th-inner" style="cursor:default"><span>Action</span></div></th>
+            </tr>
+          </thead>
+          <tbody id="instUsersList">
+            <tr><td colspan="7" style="text-align:center;color:var(--sl)">Loading institution users...</td></tr>
+          </tbody>
         </table>
       </div>
     </div>
@@ -673,8 +712,10 @@ async function loadAllUsers() {
     const snapshot = await db.collection('users').get();
 
     if (snapshot.empty) {
+      allUsersData = [];
       document.getElementById('allUsersList').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--sl)">No users yet</td></tr>';
       document.getElementById('usersRowCount').innerText = 'Showing 0 of 0 user(s)';
+      renderInstitutionUsers();
       return;
     }
 
@@ -683,19 +724,21 @@ async function loadAllUsers() {
       allUsersData.push({ id: doc.id, ...doc.data() });
     });
 
-    // In-memory sort by lastLogin (or createdAt) descending
+    // In-memory sort by latest activity descending
     allUsersData.sort((a, b) => {
-      const getT = (u) => {
-        if (u.lastLogin?.toMillis) return u.lastLogin.toMillis();
-        if (u.lastLogin?.toDate) return u.lastLogin.toDate().getTime();
-        if (u.createdAt?.toMillis) return u.createdAt.toMillis();
-        if (u.createdAt?.toDate) return u.createdAt.toDate().getTime();
-        return 0;
+      const toMs = (v) => {
+        if (!v) return 0;
+        if (v.toMillis) return v.toMillis();
+        if (v.toDate) return v.toDate().getTime();
+        const t = new Date(v).getTime();
+        return Number.isFinite(t) ? t : 0;
       };
+      const getT = (u) => Math.max(toMs(u.lastLoginAt), toMs(u.lastLogin), toMs(u.institutionRequestedAt), toMs(u.createdAt));
       return getT(b) - getT(a);
     });
 
     displayUsers(allUsersData);
+    renderInstitutionUsers();
     setupUserSearch();
   } catch (error) {
     console.error("Error loading users:", error);
@@ -714,12 +757,120 @@ function setupUserSearch() {
         return;
       }
       const filtered = allUsersData.filter(user =>
-        (user.name || user.displayName || '').toLowerCase().includes(query) ||
+        (user.fullName || user.name || user.displayName || '').toLowerCase().includes(query) ||
         (user.email || '').toLowerCase().includes(query) ||
+        (user.institutionName || '').toLowerCase().includes(query) ||
         (user.approvedCourses || []).some(c => String(c).toLowerCase().includes(query))
       );
       displayUsers(filtered);
     });
+  }
+  const instSearch = document.getElementById('instUserSearch');
+  const instFilter = document.getElementById('instUserFilter');
+  if (instSearch && !instSearch.dataset.bound) {
+    instSearch.dataset.bound = 'true';
+    instSearch.addEventListener('input', renderInstitutionUsers);
+  }
+  if (instFilter && !instFilter.dataset.bound) {
+    instFilter.dataset.bound = 'true';
+    instFilter.addEventListener('change', renderInstitutionUsers);
+  }
+}
+
+function renderInstitutionUsers() {
+  const list = document.getElementById('instUsersList');
+  const summary = document.getElementById('instSummaryText');
+  const rowCount = document.getElementById('instRowCount');
+  if (!list) return;
+
+  const instUsers = allUsersData.filter(u => u.accountType === 'institution' || u.institutionStatus || u.institutionName);
+  const activeCount = instUsers.filter(u => (u.institutionStatus || 'approved') === 'approved').length;
+  const pendingCount = instUsers.filter(u => u.institutionStatus === 'pending').length;
+  const removedCount = instUsers.filter(u => u.institutionStatus === 'rejected').length;
+  const totalLogins = instUsers.reduce((acc, u) => acc + (Number(u.institutionLogins) > 0 ? Number(u.institutionLogins) : 1), 0);
+
+  if (summary) {
+    summary.textContent = `${instUsers.length} tracked user(s) • ${activeCount} active` + (pendingCount ? ` • ${pendingCount} pending` : '') + ` • ${removedCount} removed • ${totalLogins} total login(s)`;
+  }
+
+  const q = ((document.getElementById('instUserSearch') || {}).value || '').toLowerCase().trim();
+  const f = ((document.getElementById('instUserFilter') || {}).value || 'all');
+
+  const filtered = instUsers.filter(u => {
+    const st = u.institutionStatus || 'approved';
+    const mappedFilter = f === 'removed' ? 'rejected' : f;
+    if (mappedFilter !== 'all' && st !== mappedFilter) return false;
+    if (!q) return true;
+    return (
+      (u.fullName || u.name || u.displayName || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.institutionName || '').toLowerCase().includes(q)
+    );
+  });
+
+  if (rowCount) {
+    rowCount.innerText = `Showing ${filtered.length} of ${instUsers.length} institution user(s)`;
+  }
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--sl)">No matching institution users</td></tr>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(u => {
+    const st = u.institutionStatus || 'approved';
+    const isRemoved = st === 'rejected';
+    const isPending = st === 'pending';
+    const nameStr = escapeHtml(u.fullName || u.name || u.displayName || 'Unknown');
+    const emailStr = escapeHtml(u.email || 'N/A');
+    const orgStr = escapeHtml(u.institutionName || '—');
+    const logins = (Number(u.institutionLogins) > 0) ? Number(u.institutionLogins) : 1;
+    const lastTs = u.lastLoginAt || u.lastLogin || u.institutionApprovedAt || u.institutionRequestedAt;
+    const lastStr = lastTs?.toDate ? lastTs.toDate().toLocaleString() : (lastTs ? String(lastTs) : 'N/A');
+    const badge = isRemoved
+      ? '<span class="hist-badge rejected">⛔ Removed</span>'
+      : (isPending ? '<span class="hist-badge pending">⏳ Pending</span>' : '<span class="hist-badge approved">✅ Active</span>');
+    const actionBtn = isRemoved
+      ? `<button class="tbl-btn tbl-btn-approve" onclick="toggleInstitutionUserAccess('${escapeHtml(u.id)}', 'approved', this)">✓ Restore</button>`
+      : `<button class="tbl-btn tbl-btn-revoke" onclick="toggleInstitutionUserAccess('${escapeHtml(u.id)}', 'rejected', this)">🚫 Remove</button>`;
+
+    return `
+      <tr>
+        <td class="name-cell">${nameStr}</td>
+        <td>${emailStr}</td>
+        <td>${orgStr}</td>
+        <td>${logins}</td>
+        <td>${escapeHtml(lastStr)}</td>
+        <td>${badge}</td>
+        <td><div class="tbl-actions">${actionBtn}</div></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function toggleInstitutionUserAccess(uid, nextStatus, btnEl) {
+  const userObj = allUsersData.find(u => u.id === uid);
+  const label = (userObj && userObj.email) || uid;
+  if (nextStatus === 'rejected') {
+    if (!confirm(`Remove access for "${label}"?\n\nThey will be blocked immediately from the Institution portal.`)) return;
+  }
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const db = firebase.firestore();
+    const update = { institutionStatus: nextStatus };
+    if (nextStatus === 'approved') {
+      update.institutionApprovedAt = firebase.firestore.FieldValue.serverTimestamp();
+    } else {
+      update.institutionRemovedAt = firebase.firestore.FieldValue.serverTimestamp();
+      update.institutionRejectedAt = firebase.firestore.FieldValue.serverTimestamp();
+    }
+    await db.collection('users').doc(uid).set(update, { merge: true });
+    if (userObj) userObj.institutionStatus = nextStatus;
+    renderInstitutionUsers();
+    displayUsers(allUsersData);
+  } catch (err) {
+    alert('Failed to update institution user: ' + err.message);
+    if (btnEl) btnEl.disabled = false;
   }
 }
 
@@ -735,10 +886,14 @@ function displayUsers(users) {
 
   list.innerHTML = users.map(user => {
     const hasCourses = Array.isArray(user.approvedCourses) && user.approvedCourses.length > 0;
-    const status = hasCourses ? '✅ Approved' : '⏳ No Access';
-    const courses = hasCourses ? escapeHtml(user.approvedCourses.join(', ')) : 'None';
-    const lastLoginStr = user.lastLogin?.toDate ? user.lastLogin.toDate().toLocaleDateString() : (user.lastLogin ? String(user.lastLogin) : (user.createdAt?.toDate ? user.createdAt.toDate().toLocaleDateString() : 'N/A'));
-    const userName = escapeHtml(user.name || user.displayName || 'Unknown');
+    const isInst = user.accountType === 'institution' || user.institutionStatus;
+    const status = hasCourses
+      ? '✅ Approved'
+      : (isInst ? (user.institutionStatus === 'rejected' ? '⛔ Inst: Removed' : '🎓 Inst: Active') : '⏳ No Access');
+    const courses = hasCourses ? escapeHtml(user.approvedCourses.join(', ')) : (isInst && user.institutionName ? 'School: ' + escapeHtml(user.institutionName) : 'None');
+    const lastTs = user.lastLoginAt || user.lastLogin || user.createdAt;
+    const lastLoginStr = lastTs?.toDate ? lastTs.toDate().toLocaleDateString() : (lastTs ? String(lastTs) : 'N/A');
+    const userName = escapeHtml(user.fullName || user.name || user.displayName || 'Unknown');
     const userEmail = escapeHtml(user.email || 'N/A');
 
     return `
@@ -747,7 +902,7 @@ function displayUsers(users) {
         <td>${userEmail}</td>
         <td>${status}</td>
         <td>${courses}</td>
-        <td>${lastLoginStr}</td>
+        <td>${escapeHtml(lastLoginStr)}</td>
       </tr>
     `;
   }).join('');

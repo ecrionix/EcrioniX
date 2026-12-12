@@ -747,7 +747,7 @@
         </div>
         <h1 class="card-title" id="portalTitle">Institution Sign In</h1>
         <p class="card-subtitle">
-          Enter your institutional credentials to access the ad-free campus environment.
+          Sign in with any email or Google account for automatic access to the Digital Electronics campus portal.
         </p>
       </div>
 
@@ -770,25 +770,25 @@
         </div>
 
         <div class="form-group is-hidden" id="signUpOrgGroup">
-          <label for="instOrgName" class="form-label">Institution / School Name</label>
+          <label for="instOrgName" class="form-label">Institution / School (Optional)</label>
           <input
             type="text"
             id="instOrgName"
             name="organization"
             class="form-input"
-            placeholder="Enter your institution or organization name"
+            placeholder="Enter your school, university, or organization"
             autocomplete="organization"
           >
         </div>
 
         <div class="form-group">
-          <label for="instEmail" class="form-label" id="emailLabel">Institutional Email</label>
+          <label for="instEmail" class="form-label" id="emailLabel">Email Address</label>
           <input
             type="email"
             id="instEmail"
             name="email"
             class="form-input"
-            placeholder="name@institution.edu"
+            placeholder="you@example.com"
             autocomplete="email"
             required
           >
@@ -842,23 +842,23 @@
 
       <hr class="card-divider">
       <p class="card-note">
-        Authorized school, university, and partner organization email accounts only. Need institutional access? Contact your coordinator.
+        Open access with instant automatic approval &mdash; sign in with any Google or email account to open the Digital Electronics portal.
       </p>
     </section>
 
     <section class="login-card is-hidden" id="approvalPendingView" aria-labelledby="approvalTitle">
       <div class="card-top">
-        <div class="shield-icon" id="approvalIcon" aria-hidden="true">&#9203;</div>
-        <h1 class="card-title" id="approvalTitle">Admin Approval Required</h1>
+        <div class="shield-icon" id="approvalIcon" aria-hidden="true">&#9940;</div>
+        <h1 class="card-title" id="approvalTitle">Access Removed</h1>
         <p class="card-subtitle" id="approvalSubtitle">
-          Your institutional account has been registered and is waiting for administrator approval before you can enter the Digital Electronics campus portal.
+          Your access to the Digital Electronics campus portal has been removed by an administrator.
         </p>
       </div>
       <div class="portal-status is-visible" id="approvalInfoBox" style="margin-top:0;margin-bottom:1.15rem;">
         <strong id="approvalEmailDisplay"></strong><br>
         <span id="approvalOrgDisplay"></span>
       </div>
-      <button type="button" class="submit-btn" id="refreshApprovalBtn">Check Approval Status</button>
+      <button type="button" class="submit-btn" id="refreshApprovalBtn">Check Access Status</button>
       <button type="button" class="signout-btn" id="pendingSignOutBtn" style="width:100%;margin-top:0.7rem;padding:0.72rem 1.25rem;">Sign Out</button>
     </section>
 
@@ -1069,18 +1069,22 @@
       function showApprovalPending(user, data) {
         activeWorkspace = 'signin';
         syncModePills();
-        if (btnModeSignIn) btnModeSignIn.textContent = '⏳ Approval Status';
-        var status = (data && data.institutionStatus) || 'pending';
+        var status = (data && data.institutionStatus) || 'rejected';
+        var isError = status === 'error';
         var isRejected = status === 'rejected';
-        approvalIcon.innerHTML = isRejected ? '&#10060;' : '&#9203;';
-        approvalTitle.textContent = isRejected ? 'Institutional Access Not Approved' : 'Admin Approval Required';
-        approvalSubtitle.textContent = isRejected
-          ? 'Your institutional access request was declined or revoked by an administrator. Please contact your coordinator or admin.'
-          : 'Your account is waiting for administrator approval. Only after the admin approves your account can you enter the Digital Electronics campus portal.';
-        approvalInfoBox.classList.toggle('is-error', isRejected);
-        approvalEmailDisplay.textContent = (data && data.email) || user.email || '';
-        approvalOrgDisplay.textContent = (data && data.institutionName) ? ('Institution: ' + data.institutionName) : 'Status: Pending Admin Approval';
-        refreshApprovalBtn.classList.toggle('is-hidden', isRejected);
+        if (btnModeSignIn) btnModeSignIn.textContent = isError ? '⚠️ Connection Issue' : '⛔ Access Removed';
+        approvalIcon.innerHTML = isError ? '&#9888;' : '&#9940;';
+        approvalTitle.textContent = isError ? 'Unable to Verify Access' : 'Institutional Access Removed';
+        approvalSubtitle.textContent = isError
+          ? 'Could not reach the server to verify your account right now. Check your connection and try again.'
+          : 'Your access to the Digital Electronics campus portal was removed by an administrator. If you believe this is a mistake, contact the administrator.';
+        approvalInfoBox.classList.toggle('is-error', isRejected || isError);
+        approvalEmailDisplay.textContent = (data && data.email) || (user && user.email) || '';
+        approvalOrgDisplay.textContent = isError
+          ? 'Status: Verification Interrupted'
+          : ((data && data.institutionName) ? ('Institution: ' + data.institutionName + ' (Access Removed)') : 'Status: Removed by Administrator');
+        refreshApprovalBtn.textContent = isError ? 'Retry Verification' : 'Check Access Status';
+        refreshApprovalBtn.classList.remove('is-hidden');
 
         if (openLabView) openLabView.classList.add('is-hidden');
         loginView.classList.add('is-hidden');
@@ -1117,6 +1121,33 @@
       if (activeWorkspace === 'lab') showOpenLabView();
       else showLoginView();
 
+      var sessionTrackedUid = null;
+      var isRegistering = false;
+      var unsubscribeUserWatch = null;
+
+      function stopUserWatch() {
+        if (typeof unsubscribeUserWatch === 'function') {
+          try { unsubscribeUserWatch(); } catch (e) {}
+          unsubscribeUserWatch = null;
+        }
+      }
+
+      function watchUserAccess(uid) {
+        stopUserWatch();
+        if (!db || !uid) return;
+        unsubscribeUserWatch = db.collection('users').doc(uid).onSnapshot(function (doc) {
+          if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) return;
+          if (!doc.exists) return;
+          var data = doc.data() || {};
+          if (data.institutionStatus === 'rejected') {
+            sessionTrackedUid = null;
+            showApprovalPending(auth.currentUser, data);
+          } else if (data.institutionStatus === 'approved' && approvalPendingView && !approvalPendingView.classList.contains('is-hidden')) {
+            enterCampusHome(auth.currentUser, data);
+          }
+        }, function () {});
+      }
+
       function fetchUserDocFresh(uid) {
         return db.collection('users').doc(uid).get({ source: 'server' }).catch(function () {
           return db.collection('users').doc(uid).get();
@@ -1125,43 +1156,81 @@
 
       function evaluateUserAccess(user) {
         if (!user) {
+          stopUserWatch();
+          sessionTrackedUid = null;
           if (activeWorkspace === 'signin') showLoginView();
           else showOpenLabView();
           return;
         }
         if (ADMIN_UIDS.includes(user.uid)) {
+          stopUserWatch();
           enterCampusHome(user, { email: user.email, institutionName: 'EcrioniX Administrator' });
           return;
         }
         fetchUserDocFresh(user.uid).then(function (doc) {
           var data = doc.exists ? (doc.data() || {}) : {};
-          if (data.institutionStatus === 'approved') {
+          if (data.institutionStatus === 'rejected') {
+            sessionTrackedUid = null;
+            watchUserAccess(user.uid);
+            showApprovalPending(user, data);
+            return;
+          }
+
+          var needsSync = !doc.exists || data.accountType !== 'institution' || data.institutionStatus !== 'approved' || sessionTrackedUid !== user.uid;
+          if (!needsSync) {
+            watchUserAccess(user.uid);
             enterCampusHome(user, data);
             return;
           }
-          if (data.accountType !== 'institution' || !data.institutionStatus) {
-            var patch = {
-              email: user.email || data.email || '',
-              fullName: data.fullName || user.displayName || '',
-              accountType: 'institution',
-              institutionStatus: data.institutionStatus || 'pending'
-            };
-            if (!data.institutionRequestedAt) {
-              patch.institutionRequestedAt = firebase.firestore.FieldValue.serverTimestamp();
-            }
-            return db.collection('users').doc(user.uid).set(patch, { merge: true }).then(function () {
-              showApprovalPending(user, Object.assign({}, data, patch));
-            });
+
+          var shouldCountLogin = sessionTrackedUid !== user.uid;
+          sessionTrackedUid = user.uid;
+
+          var providerId = (user.providerData && user.providerData[0] && user.providerData[0].providerId) || 'password';
+          var displayFullName = data.fullName || data.name || user.displayName || '';
+          var patch = {
+            email: user.email || data.email || '',
+            fullName: displayFullName,
+            name: data.name || displayFullName,
+            accountType: 'institution',
+            institutionStatus: 'approved',
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
+            authProvider: data.authProvider || providerId
+          };
+          if (!data.institutionRequestedAt) {
+            patch.institutionRequestedAt = firebase.firestore.FieldValue.serverTimestamp();
           }
-          showApprovalPending(user, data);
+          if (!data.institutionApprovedAt || data.institutionStatus !== 'approved') {
+            patch.institutionApprovedAt = firebase.firestore.FieldValue.serverTimestamp();
+          }
+          if (!data.createdAt) {
+            patch.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+          }
+          if (!data.institutionName) {
+            patch.institutionName = 'Open Campus Access';
+          }
+          if (shouldCountLogin) {
+            patch.institutionLogins = firebase.firestore.FieldValue.increment(1);
+          }
+
+          return db.collection('users').doc(user.uid).set(patch, { merge: true }).then(function () {
+            watchUserAccess(user.uid);
+            enterCampusHome(user, Object.assign({}, data, patch));
+          }).catch(function (writeErr) {
+            sessionTrackedUid = null;
+            throw writeErr;
+          });
         }).catch(function (err) {
-          console.error('Approval check failed:', err);
-          showApprovalPending(user, { email: user.email, institutionStatus: 'pending' });
+          console.error('Access check failed:', err);
+          showApprovalPending(user, { email: user.email, institutionStatus: 'error' });
         });
       }
 
       function handleSignOut() {
         if (!auth) return;
+        stopUserWatch();
+        sessionTrackedUid = null;
         auth.signOut().then(function () {
           if (form) form.reset();
           statusBox.classList.remove('is-visible', 'is-error');
@@ -1176,16 +1245,8 @@
           if (auth && auth.currentUser) {
             refreshApprovalBtn.disabled = true;
             refreshApprovalBtn.textContent = 'Checking...';
-            fetchUserDocFresh(auth.currentUser.uid).then(function (doc) {
-              var data = doc.exists ? (doc.data() || {}) : {};
-              if (data.institutionStatus === 'approved') {
-                enterCampusHome(auth.currentUser, data);
-              } else {
-                showApprovalPending(auth.currentUser, data);
-              }
-            }).finally(function () {
+            Promise.resolve(evaluateUserAccess(auth.currentUser)).finally(function () {
               refreshApprovalBtn.disabled = false;
-              refreshApprovalBtn.textContent = 'Check Approval Status';
             });
           }
         });
@@ -1193,6 +1254,7 @@
 
       if (auth) {
         auth.onAuthStateChanged(function (user) {
+          if (isRegistering) return;
           evaluateUserAccess(user);
         });
       }
@@ -1210,8 +1272,8 @@
         rememberGroup.classList.toggle('is-hidden', isSignUp);
 
         portalTitle.textContent = isSignUp ? 'Institution Sign Up' : 'Institution Sign In';
-        if (emailLabel) emailLabel.textContent = 'Institutional Email';
-        submitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+        if (emailLabel) emailLabel.textContent = 'Email Address';
+        submitBtn.textContent = isSignUp ? 'Create Account & Enter' : 'Sign In';
         pwInput.setAttribute('autocomplete', isSignUp ? 'new-password' : 'current-password');
         statusBox.classList.remove('is-visible', 'is-error');
       }
@@ -1230,13 +1292,13 @@
 
           if (mode === 'signup') {
             var fullName = document.getElementById('instFullName').value.trim();
-            var orgName = document.getElementById('instOrgName').value.trim();
-            if (!fullName || !orgName || !email || !pass) {
-              showStatus('Please complete all fields to register your institutional account.', true);
+            var orgName = document.getElementById('instOrgName').value.trim() || 'Open Campus Access';
+            if (!fullName || !email || !pass) {
+              showStatus('Please enter your name, email address, and password.', true);
               return;
             }
             if (!isValidEmail(email)) {
-              showStatus('Please enter a valid institutional email address (e.g. name@institution.edu).', true);
+              showStatus('Please enter a valid email address (e.g. you@example.com).', true);
               return;
             }
             if (pass.length < 6) {
@@ -1246,36 +1308,50 @@
 
             submitBtn.disabled = true;
             submitBtn.textContent = 'Creating Account...';
+            isRegistering = true;
             auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
-              return db.collection('users').doc(cred.user.uid).set({
+              sessionTrackedUid = cred.user.uid;
+              var userDoc = {
                 fullName: fullName,
+                name: fullName,
                 email: email,
                 institutionName: orgName,
                 accountType: 'institution',
-                institutionStatus: 'pending',
-                institutionRequestedAt: firebase.firestore.FieldValue.serverTimestamp()
-              }, { merge: true }).then(function () {
-                evaluateUserAccess(cred.user);
+                institutionStatus: 'approved',
+                institutionRequestedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                institutionApprovedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+                lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                institutionLogins: 1,
+                authProvider: 'password'
+              };
+              return db.collection('users').doc(cred.user.uid).set(userDoc, { merge: true }).then(function () {
+                isRegistering = false;
+                watchUserAccess(cred.user.uid);
+                enterCampusHome(cred.user, userDoc);
               });
             }).catch(function (err) {
+              sessionTrackedUid = null;
               if (err && err.code === 'auth/email-already-in-use') {
                 showStatus('An account with this email already exists. Please switch to Sign In.', true);
               } else {
                 showStatus(err.message || 'Unable to create institutional account.', true);
               }
             }).finally(function () {
+              isRegistering = false;
               submitBtn.disabled = false;
-              submitBtn.textContent = 'Create Account';
+              submitBtn.textContent = 'Create Account & Enter';
             });
             return;
           }
 
           if (!email || !pass) {
-            showStatus('Please enter both your institutional email address and password.', true);
+            showStatus('Please enter both your email address and password.', true);
             return;
           }
           if (!isValidEmail(email)) {
-            showStatus('Please enter a valid email address (e.g. name@institution.edu).', true);
+            showStatus('Please enter a valid email address (e.g. you@example.com).', true);
             return;
           }
 

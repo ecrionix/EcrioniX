@@ -237,7 +237,23 @@
     }
     .tbl-approve { background: #16a34a; color: #ffffff; }
     .tbl-reject { background: #dc2626; color: #ffffff; }
+    .tbl-delete { background: transparent; color: var(--sl); border: 1px solid var(--bdr); }
+    .tbl-delete:hover { border-color: #ef4444; color: #ef4444; }
     .tbl-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sub-meta { font-size: 0.76rem; color: var(--sl); margin-top: 2px; }
+    .uid-chip { font-family: monospace; font-size: 0.72rem; color: var(--sl); }
+    .provider-tag {
+      display: inline-block;
+      margin-left: 0.35rem;
+      padding: 0.1rem 0.42rem;
+      border-radius: 5px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      background: var(--bg3);
+      color: var(--sl);
+      border: 1px solid var(--bdr);
+      vertical-align: middle;
+    }
 
     .empty-msg {
       text-align: center;
@@ -279,54 +295,57 @@
 
   <div id="dashboard" style="display:none;">
     <div class="container">
-      <h1>Institution Account Approvals</h1>
+      <h1>Institution Users &amp; Access Control</h1>
       <p class="subtitle">
-        Review accounts created on <code>/institution/</code>. Users can only enter the Digital Electronics campus portal after you approve them.
+        Auto-approval is enabled on <code>/institution/</code> &mdash; every user who logs in is tracked below. Remove any specific user anytime to block access immediately.
       </p>
 
       <div class="stats-grid">
         <div class="card stat-card">
           <div class="stat-val" style="color:var(--blue)" id="statTotal">-</div>
-          <div class="stat-lbl">Total Institution Accounts</div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-val" style="color:#f59e0b" id="statPending">-</div>
-          <div class="stat-lbl">Pending Approval</div>
+          <div class="stat-lbl">Tracked Users</div>
         </div>
         <div class="card stat-card">
           <div class="stat-val" style="color:#22c55e" id="statApproved">-</div>
-          <div class="stat-lbl">Approved</div>
+          <div class="stat-lbl">Active (Auto-Approved)</div>
         </div>
         <div class="card stat-card">
           <div class="stat-val" style="color:#ef4444" id="statRejected">-</div>
-          <div class="stat-lbl">Rejected / Revoked</div>
+          <div class="stat-lbl">Removed / Blocked</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-val" style="color:var(--teal)" id="statLogins">-</div>
+          <div class="stat-lbl">Total Institution Logins</div>
         </div>
       </div>
 
       <div class="toolbar">
         <div class="filter-tabs">
           <button class="filter-tab is-active" data-filter="all" onclick="setFilter('all', this)">All</button>
+          <button class="filter-tab" data-filter="approved" onclick="setFilter('approved', this)">Active</button>
+          <button class="filter-tab" data-filter="rejected" onclick="setFilter('rejected', this)">Removed</button>
           <button class="filter-tab" data-filter="pending" onclick="setFilter('pending', this)">Pending</button>
-          <button class="filter-tab" data-filter="approved" onclick="setFilter('approved', this)">Approved</button>
-          <button class="filter-tab" data-filter="rejected" onclick="setFilter('rejected', this)">Rejected</button>
         </div>
-        <input type="text" class="search-box" id="searchInput" placeholder="Search name, email, institution..." oninput="renderTable()">
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <input type="text" class="search-box" id="searchInput" placeholder="Search name, email, school, UID..." oninput="renderTable()">
+          <button class="btn btn-secondary" type="button" onclick="loadInstitutionAccounts()">&#8635; Refresh</button>
+        </div>
       </div>
 
       <div class="card table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Full Name</th>
-              <th>Institutional Email</th>
+              <th>User</th>
+              <th>Email &amp; UID</th>
               <th>Institution / School</th>
-              <th>Requested</th>
+              <th>Activity &amp; Logins</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody id="accountsBody">
-            <tr><td colspan="6" class="empty-msg">Loading institution accounts...</td></tr>
+            <tr><td colspan="6" class="empty-msg">Loading institution users...</td></tr>
           </tbody>
         </table>
       </div>
@@ -387,18 +406,31 @@
       renderTable();
     }
 
+    function tsMillis(ts) {
+      if (!ts) return 0;
+      try {
+        if (ts.toMillis) return ts.toMillis();
+        if (ts.toDate) return ts.toDate().getTime();
+        var t = new Date(ts).getTime();
+        return Number.isFinite(t) ? t : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
     function updateStats() {
-      var pending = 0, approved = 0, rejected = 0;
+      var approved = 0, rejected = 0, totalLogins = 0;
       allAccounts.forEach(function (a) {
-        var st = a.institutionStatus || 'pending';
+        var st = a.institutionStatus || 'approved';
         if (st === 'approved') approved++;
         else if (st === 'rejected') rejected++;
-        else pending++;
+        var cnt = Number(a.institutionLogins);
+        totalLogins += (Number.isFinite(cnt) && cnt > 0) ? cnt : 1;
       });
       document.getElementById('statTotal').textContent = allAccounts.length;
-      document.getElementById('statPending').textContent = pending;
       document.getElementById('statApproved').textContent = approved;
       document.getElementById('statRejected').textContent = rejected;
+      document.getElementById('statLogins').textContent = totalLogins;
     }
 
     function renderTable() {
@@ -406,44 +438,51 @@
       var q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
       var rows = allAccounts.filter(function (a) {
-        var st = a.institutionStatus || 'pending';
+        var st = a.institutionStatus || 'approved';
         if (currentFilter !== 'all' && st !== currentFilter) return false;
         if (!q) return true;
         return (
-          (a.fullName || '').toLowerCase().includes(q) ||
+          (a.fullName || a.name || a.displayName || '').toLowerCase().includes(q) ||
           (a.email || '').toLowerCase().includes(q) ||
-          (a.institutionName || '').toLowerCase().includes(q)
+          (a.institutionName || '').toLowerCase().includes(q) ||
+          (a.id || '').toLowerCase().includes(q)
         );
       });
 
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty-msg">No institution accounts match the current filter.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-msg">No institution users match the current filter.</td></tr>';
         return;
       }
 
       tbody.innerHTML = rows.map(function (a) {
-        var st = a.institutionStatus || 'pending';
+        var st = a.institutionStatus || 'approved';
         var badgeClass = st === 'approved' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
-        var badgeLabel = st === 'approved' ? 'Approved' : (st === 'rejected' ? 'Rejected' : 'Pending');
+        var badgeLabel = st === 'approved' ? 'Active' : (st === 'rejected' ? 'Removed' : 'Pending');
+        var displayName = a.fullName || a.name || a.displayName || '—';
+        var prov = a.authProvider === 'google.com' ? 'Google' : (a.authProvider === 'password' ? 'Email' : '');
+        var provHtml = prov ? '<span class="provider-tag">' + prov + '</span>' : '';
+        var loginsCount = (Number.isFinite(Number(a.institutionLogins)) && Number(a.institutionLogins) > 0) ? Number(a.institutionLogins) : 1;
+        var lastSeen = a.lastLoginAt || a.institutionApprovedAt || a.institutionRequestedAt;
+        var hasPaidCourses = Array.isArray(a.approvedCourses) && a.approvedCourses.length > 0;
 
         var actions = '';
-        if (st === 'pending') {
+        if (st === 'rejected') {
           actions =
-            '<button class="tbl-btn tbl-approve" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'approved\', this)">Approve</button>' +
-            '<button class="tbl-btn tbl-reject" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'rejected\', this)">Reject</button>';
-        } else if (st === 'approved') {
-          actions =
-            '<button class="tbl-btn tbl-reject" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'rejected\', this)">Revoke</button>';
+            '<button class="tbl-btn tbl-approve" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'approved\', this)">&#10003; Restore</button>';
         } else {
           actions =
-            '<button class="tbl-btn tbl-approve" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'approved\', this)">Approve</button>';
+            '<button class="tbl-btn tbl-reject" onclick="setAccountStatus(\'' + escapeHtml(a.id) + '\', \'rejected\', this)">&#128683; Remove</button>';
+        }
+        if (!hasPaidCourses) {
+          actions +=
+            '<button class="tbl-btn tbl-delete" title="Delete Firestore tracking record" onclick="deleteAccountRecord(\'' + escapeHtml(a.id) + '\', this)">&#128465;</button>';
         }
 
         return '<tr>' +
-          '<td>' + escapeHtml(a.fullName || '—') + '</td>' +
-          '<td>' + escapeHtml(a.email || '—') + '</td>' +
+          '<td><strong>' + escapeHtml(displayName) + '</strong>' + provHtml + '</td>' +
+          '<td><div>' + escapeHtml(a.email || '—') + '</div><div class="uid-chip">' + escapeHtml(a.id) + '</div></td>' +
           '<td>' + escapeHtml(a.institutionName || '—') + '</td>' +
-          '<td>' + escapeHtml(formatTs(a.institutionRequestedAt)) + '</td>' +
+          '<td><div><strong>Last:</strong> ' + escapeHtml(formatTs(lastSeen)) + '</div><div class="sub-meta">' + loginsCount + (loginsCount === 1 ? ' login' : ' logins') + ' &bull; Joined ' + escapeHtml(formatTs(a.institutionRequestedAt || a.createdAt)) + '</div></td>' +
           '<td><span class="badge ' + badgeClass + '">' + badgeLabel + '</span></td>' +
           '<td><div class="act-group">' + actions + '</div></td>' +
         '</tr>';
@@ -461,8 +500,8 @@
           }
         });
         allAccounts.sort(function (a, b) {
-          var ta = a.institutionRequestedAt && a.institutionRequestedAt.toMillis ? a.institutionRequestedAt.toMillis() : 0;
-          var tb = b.institutionRequestedAt && b.institutionRequestedAt.toMillis ? b.institutionRequestedAt.toMillis() : 0;
+          var ta = Math.max(tsMillis(a.lastLoginAt), tsMillis(a.institutionApprovedAt), tsMillis(a.institutionRequestedAt));
+          var tb = Math.max(tsMillis(b.lastLoginAt), tsMillis(b.institutionApprovedAt), tsMillis(b.institutionRequestedAt));
           return tb - ta;
         });
         updateStats();
@@ -475,20 +514,44 @@
     }
 
     function setAccountStatus(uid, nextStatus, btnEl) {
+      var target = allAccounts.find(function (a) { return a.id === uid; });
+      var emailLabel = (target && target.email) || uid;
+      if (nextStatus === 'rejected') {
+        if (!confirm('Remove access for "' + emailLabel + '"?\n\nThey will be blocked from entering the Institution portal immediately and on future sign-ins.')) {
+          return;
+        }
+      }
       if (btnEl) btnEl.disabled = true;
       var update = { institutionStatus: nextStatus };
       if (nextStatus === 'approved') {
         update.institutionApprovedAt = firebase.firestore.FieldValue.serverTimestamp();
       } else {
+        update.institutionRemovedAt = firebase.firestore.FieldValue.serverTimestamp();
         update.institutionRejectedAt = firebase.firestore.FieldValue.serverTimestamp();
       }
       db.collection('users').doc(uid).set(update, { merge: true }).then(function () {
-        var target = allAccounts.find(function (a) { return a.id === uid; });
         if (target) target.institutionStatus = nextStatus;
         updateStats();
         renderTable();
       }).catch(function (err) {
         alert('Failed to update status: ' + err.message);
+        if (btnEl) btnEl.disabled = false;
+      });
+    }
+
+    function deleteAccountRecord(uid, btnEl) {
+      var target = allAccounts.find(function (a) { return a.id === uid; });
+      var emailLabel = (target && target.email) || uid;
+      if (!confirm('Delete the Firestore record for "' + emailLabel + '"?\n\nTip: Deleting removes the row from this list, but signing in again later will auto-approve them. Click "Remove" instead to keep this user blocked.')) {
+        return;
+      }
+      if (btnEl) btnEl.disabled = true;
+      db.collection('users').doc(uid).delete().then(function () {
+        allAccounts = allAccounts.filter(function (a) { return a.id !== uid; });
+        updateStats();
+        renderTable();
+      }).catch(function (err) {
+        alert('Failed to delete record: ' + err.message);
         if (btnEl) btnEl.disabled = false;
       });
     }
