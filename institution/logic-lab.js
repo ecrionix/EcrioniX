@@ -1164,8 +1164,9 @@
   // TAB 3: Sequential Logic Preview — Clock Signals, D Flip-Flops & Counters
   // ===========================================================================
   var seqState = {
-    mode: 'dff', // 'dff', 'bin3', 'decade'
+    mode: 'dff', // 'dff', 'bin3', 'decade', 'traffic', 'johnson'
     dInput: 1,
+    emergOverride: false,
     q: [0, 0, 0, 0], // Q0..Q3
     autoRun: false,
     timer: null,
@@ -1178,6 +1179,16 @@
     if (seqState.mode === 'dff') return [seqState.dInput, 0, 0, 0];
     if (seqState.mode === 'bin3') {
       return [q0 ^ 1, q1 ^ q0, q2 ^ (q1 & q0), 0];
+    }
+    if (seqState.mode === 'traffic') {
+      // 2-Bit Mod-4 Counter driving Intersection Traffic Lights:
+      // D0 = Q0', D1 = Q1 ^ Q0 (frozen if emergency override holds Q)
+      if (seqState.emergOverride) return [q0, q1, 0, 0];
+      return [q0 ^ 1, q1 ^ q0, 0, 0];
+    }
+    if (seqState.mode === 'johnson') {
+      // 4-Bit Twisted-Ring (Johnson) Counter: D3 = Q0', D2 = Q3, D1 = Q2, D0 = Q1
+      return [q1, q2, q3, q0 ? 0 : 1];
     }
     // Synchronous 4-bit Decade (BCD 0->9) Counter using D Flip-Flops:
     // D0 = Q0'
@@ -1204,6 +1215,7 @@
   function resetSeqLab() {
     stopSeqAuto();
     seqState.q = [0, 0, 0, 0];
+    seqState.emergOverride = false;
     seqState.clkCycle = 0;
     seqState.history = [{ cycle: 0, d: seqState.dInput, q: [0, 0, 0, 0] }];
     renderSeqTab();
@@ -1238,17 +1250,20 @@
     var mount = document.getElementById('seqLabMount');
     if (!mount) return;
     var nextQ = getSeqNextBits();
-    var countBits = seqState.mode === 'dff' ? 1 : (seqState.mode === 'bin3' ? 3 : 4);
+    var countBits = seqState.mode === 'dff' ? 1 : (seqState.mode === 'traffic' ? 2 : (seqState.mode === 'bin3' ? 3 : 4));
     var decVal = 0;
     for (var i = 0; i < countBits; i++) decVal += (seqState.q[i] << i);
+    var JOHNSON_STATES = ['0000', '1000', '1100', '1110', '1111', '0111', '0011', '0001'];
 
     var html = '<div class="lab-card">';
     html += '<div class="lab-subbar">';
     html += '<div class="lab-chip-group">';
     [
       ['dff', '1. Single D Flip-Flop'],
-      ['bin3', '2. 3-Bit Binary Counter (0–7)'],
-      ['decade', '3. Decade Counter (0–9)']
+      ['bin3', '2. 3-Bit Binary (0–7)'],
+      ['decade', '3. Decade Counter (0–9)'],
+      ['traffic', '4. Traffic Light FSM'],
+      ['johnson', '5. Johnson LED Chaser']
     ].forEach(function (item) {
       html += '<button type="button" class="lab-chip ' + (seqState.mode === item[0] ? 'is-active' : '') + '" data-seq-mode="' + item[0] + '">' + item[1] + '</button>';
     });
@@ -1269,6 +1284,13 @@
       html += '<div class="lab-formula" style="margin-top:0.85rem;">Characteristic Equation: Q_next = D (sampled only on positive clock edge &uarr;)</div>';
     } else if (seqState.mode === 'bin3') {
       html += '<div class="lab-formula" style="margin-top:0.85rem;">D0 = Q0\' &nbsp;|&nbsp; D1 = Q1 ⊕ Q0 &nbsp;|&nbsp; D2 = Q2 ⊕ (Q1 · Q0)</div>';
+    } else if (seqState.mode === 'traffic') {
+      html += '<div class="lab-switch-bar"><span style="font-size:0.8rem;font-weight:700;color:var(--text-muted);">Intersection Override:</span>';
+      html += '<button type="button" class="lab-switch-btn ' + (seqState.emergOverride ? 'is-on' : '') + '" id="btnToggleEmerg"><span>All-Red Hold (E)</span><span class="lab-switch-bit">' + (seqState.emergOverride ? 1 : 0) + '</span></button>';
+      html += '</div>';
+      html += '<div class="lab-formula" style="margin-top:0.85rem;">Counter: D0 = Q0\', D1 = Q1 ⊕ Q0 &nbsp;|&nbsp; Decoders: NS_G = Q1\'·Q0\'·E\', NS_Y = Q1\'·Q0·E\', EW_G = Q1·Q0\'·E\', EW_Y = Q1·Q0·E\'</div>';
+    } else if (seqState.mode === 'johnson') {
+      html += '<div class="lab-formula" style="margin-top:0.85rem;">Twisted Ring Shift: D3 = Q0\' (Feedback) &nbsp;|&nbsp; D2 = Q3 &nbsp;|&nbsp; D1 = Q2 &nbsp;|&nbsp; D0 = Q1 &nbsp;(8 Glitch-Free States)</div>';
     } else {
       html += '<div class="lab-formula" style="margin-top:0.85rem;">D0 = Q0\' &nbsp;|&nbsp; D1 = (Q1 ⊕ Q0)·Q3\' &nbsp;|&nbsp; D2 = Q2 ⊕ (Q1·Q0) &nbsp;|&nbsp; D3 = Q3·Q0\' + Q2·Q1·Q0</div>';
     }
@@ -1280,18 +1302,58 @@
     html += '<div class="lab-display-stage" style="gap:0.65rem;">';
     if (seqState.mode === 'decade') {
       html += '<svg id="seqSevenSeg" width="96" height="140" viewBox="0 0 120 175"></svg>';
+    } else if (seqState.mode === 'traffic') {
+      html += '<svg id="seqTrafficSvg" width="240" height="122" viewBox="0 0 260 132"></svg>';
+    } else if (seqState.mode === 'johnson') {
+      html += '<div class="lab-ring-leds">';
+      for (var lIdx = 3; lIdx >= 0; lIdx--) {
+        html += '<div class="lab-ring-led"><div class="lab-ring-dot ' + (seqState.q[lIdx] ? 'is-lit' : '') + '"></div><span class="lab-ring-lbl">Q' + lIdx + '</span></div>';
+      }
+      html += '</div>';
     }
-    html += '<div style="font-family:JetBrains Mono,monospace;font-size:0.95rem;font-weight:800;color:var(--text-heading);">Clock Edges: ' + seqState.clkCycle + ' &nbsp;|&nbsp; Value: ' + decVal + '</div>';
+    var curBitsStr = seqState.q.slice(0, countBits).reverse().join('');
+    var jStepIdx = JOHNSON_STATES.indexOf(curBitsStr);
+    if (seqState.mode === 'traffic') {
+      var stNames = ['S0: NS Green / EW Red', 'S1: NS Yellow / EW Red', 'S2: NS Red / EW Green', 'S3: NS Red / EW Yellow'];
+      html += '<div style="font-family:JetBrains Mono,monospace;font-size:0.92rem;font-weight:800;color:var(--text-heading);">' + (seqState.emergOverride ? 'EMERGENCY: ALL RED (HOLD)' : stNames[decVal]) + '</div>';
+    } else if (seqState.mode === 'johnson') {
+      html += '<div style="font-family:JetBrains Mono,monospace;font-size:0.92rem;font-weight:800;color:var(--text-heading);">Clock Edges: ' + seqState.clkCycle + ' &nbsp;|&nbsp; Step: ' + (jStepIdx >= 0 ? (jStepIdx + 1) + ' / 8' : curBitsStr) + '</div>';
+    } else {
+      html += '<div style="font-family:JetBrains Mono,monospace;font-size:0.95rem;font-weight:800;color:var(--text-heading);">Clock Edges: ' + seqState.clkCycle + ' &nbsp;|&nbsp; Value: ' + decVal + '</div>';
+    }
     html += '<div style="font-family:JetBrains Mono,monospace;font-size:0.82rem;color:var(--accent);">';
     if (seqState.mode === 'dff') html += 'D = ' + seqState.dInput + ' → On &uarr;CLK, Q becomes ' + seqState.dInput;
     else {
-      var bits = seqState.q.slice(0, countBits).reverse().join('');
       var nBits = nextQ.slice(0, countBits).reverse().join('');
-      html += 'Present Q = ' + bits + ' → Next D = ' + nBits;
+      html += 'Present Q = ' + curBitsStr + ' → Next D = ' + nBits;
     }
     html += '</div></div>';
 
-    if (seqState.mode !== 'dff') {
+    if (seqState.mode === 'traffic') {
+      var trRows = [
+        ['00', '01', 'GREEN', 'RED'],
+        ['01', '10', 'YELLOW', 'RED'],
+        ['10', '11', 'RED', 'GREEN'],
+        ['11', '00', 'RED', 'YELLOW']
+      ];
+      html += '<div class="lab-tt-wrap" style="max-height:270px;"><table class="lab-tt"><thead><tr><th>Q1Q0</th><th>Next D1D0</th><th>North-South</th><th class="lab-out-col">East-West</th></tr></thead><tbody>';
+      trRows.forEach(function (rw, idx) {
+        var isCur = idx === decVal;
+        var nsTxt = seqState.emergOverride ? 'RED (Hold)' : rw[2];
+        var ewTxt = seqState.emergOverride ? 'RED (Hold)' : rw[3];
+        html += '<tr class="' + (isCur ? 'is-cur-row' : '') + '"><td>' + rw[0] + '</td><td>' + (seqState.emergOverride ? rw[0] : rw[1]) + '</td><td class="' + (nsTxt === 'GREEN' ? 'lab-bit-hi' : '') + '">' + nsTxt + '</td><td class="lab-out-col ' + (ewTxt === 'GREEN' ? 'lab-bit-hi' : '') + '">' + ewTxt + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    } else if (seqState.mode === 'johnson') {
+      html += '<div class="lab-tt-wrap" style="max-height:270px;"><table class="lab-tt"><thead><tr><th>Step</th><th>Q3..Q0</th><th>Feedback Q0\'</th><th class="lab-out-col">Next D3..D0</th></tr></thead><tbody>';
+      for (var js = 0; js < JOHNSON_STATES.length; js++) {
+        var jCur = JOHNSON_STATES[js];
+        var jNxt = JOHNSON_STATES[(js + 1) % JOHNSON_STATES.length];
+        var q0Inv = jCur[3] === '0' ? '1' : '0';
+        html += '<tr class="' + (jCur === curBitsStr ? 'is-cur-row' : '') + '"><td>' + (js + 1) + '</td><td>' + jCur + '</td><td>' + q0Inv + '</td><td class="lab-out-col lab-bit-hi">' + jNxt + '</td></tr>';
+      }
+      html += '</tbody></table></div>';
+    } else if (seqState.mode !== 'dff') {
       var maxState = seqState.mode === 'bin3' ? 7 : 9;
       html += '<div class="lab-tt-wrap" style="max-height:270px;"><table class="lab-tt"><thead><tr><th>Present Q</th><th>Dec</th><th class="lab-out-col">Next D (→Q+)</th></tr></thead><tbody>';
       for (var st = 0; st <= maxState; st++) {
@@ -1324,10 +1386,32 @@
         drawPinBadge(svg, 68, 82, 'D', seqState.dInput);
         drawPinBadge(svg, 68, 124, 'CLK', 1);
         drawPinBadge(svg, 520, 88, 'Q', seqState.q[0]);
+      } else if (seqState.mode === 'johnson') {
+        var jGap = 132;
+        var jStart = 58;
+        drawWire(svg, [[25, 168], [jStart + 3 * jGap - 16, 168]], 1); // Shared CLK bus
+        // Inverted Q0' -> D3 feedback along top
+        var q0Bar = seqState.q[0] ? 0 : 1;
+        drawWire(svg, [[jStart + 3 * jGap + 76, 124], [564, 124], [564, 28], [32, 28], [32, 92], [jStart, 92]], q0Bar);
+        svg.appendChild(elSvg('text', {
+          x: 300, y: 18, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '700',
+          'font-family': 'JetBrains Mono, monospace', fill: q0Bar ? themeColors().hi : themeColors().muted
+        }, 'Twisted Feedback: Q0\' → D3 (Inverts Every Half Cycle)'));
+        for (var jIdx = 0; jIdx < 4; jIdx++) {
+          var bIdx = 3 - jIdx; // Q3 on left .. Q0 on right
+          var jbx = jStart + jIdx * jGap;
+          if (jIdx < 3) {
+            drawWire(svg, [[jbx + 76, 92], [jbx + jGap, 92]], seqState.q[bIdx]);
+          } else {
+            drawWire(svg, [[jbx + 76, 92], [jbx + 96, 92]], seqState.q[bIdx]);
+          }
+          drawWire(svg, [[jbx - 16, 168], [jbx - 16, 121], [jbx, 121]], 1);
+          drawDffBox(svg, jbx, 56, 'FF' + bIdx, nextQ[bIdx], seqState.q[bIdx]);
+        }
       } else {
         var totalFF = countBits;
-        var gap = totalFF === 3 ? 165 : 132;
-        var xStart = totalFF === 3 ? 95 : 58;
+        var gap = totalFF === 2 ? 228 : (totalFF === 3 ? 165 : 132);
+        var xStart = totalFF === 2 ? 148 : (totalFF === 3 ? 95 : 58);
         drawWire(svg, [[25, 168], [xStart + (totalFF - 1) * gap - 16, 168]], 1); // Shared CLK bus
         for (var idx = 0; idx < totalFF; idx++) {
           var bitIdx = totalFF - 1 - idx; // MSB on left
@@ -1347,6 +1431,44 @@
         segSvg.appendChild(elSvg('rect', { x: 4, y: 4, width: 112, height: 167, rx: 12, fill: '#0f172a', stroke: '#334155', 'stroke-width': '2' }));
         [[26,16,68,12],[92,28,12,56],[92,92,12,56],[26,148,68,12],[16,92,12,56],[16,28,12,56],[26,82,68,12]].forEach(function (s, idx) {
           segSvg.appendChild(elSvg('rect', { x: s[0], y: s[1], width: s[2], height: s[3], rx: 5, fill: pat[idx] ? '#22c55e' : '#1e293b' }));
+        });
+      }
+    } else if (seqState.mode === 'traffic') {
+      var trSvg = document.getElementById('seqTrafficSvg');
+      if (trSvg) {
+        var eRed = seqState.emergOverride;
+        var nsLights = eRed ? [1, 0, 0] : (decVal === 0 ? [0, 0, 1] : (decVal === 1 ? [0, 1, 0] : [1, 0, 0]));
+        var ewLights = eRed ? [1, 0, 0] : (decVal === 2 ? [0, 0, 1] : (decVal === 3 ? [0, 1, 0] : [1, 0, 0]));
+        var drawLightHead = function (ox, label, ry, cols) {
+          trSvg.appendChild(elSvg('text', { x: ox + 24, y: 14, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800', fill: themeColors().text, 'font-family': 'JetBrains Mono,monospace' }, label));
+          trSvg.appendChild(elSvg('rect', { x: ox, y: 20, width: 48, height: 106, rx: 10, fill: '#0f172a', stroke: '#334155', 'stroke-width': '2' }));
+          var fills = ['#ef4444', '#f59e0b', '#22c55e'];
+          var offs = ['#3f1d24', '#3b2b12', '#123524'];
+          for (var cIdx = 0; cIdx < 3; cIdx++) {
+            var lit = !!ry[cIdx];
+            trSvg.appendChild(elSvg('circle', {
+              cx: ox + 24, cy: 40 + cIdx * 32, r: 11,
+              fill: lit ? fills[cIdx] : offs[cIdx],
+              stroke: lit ? '#ffffff' : 'none', 'stroke-width': lit ? '1.5' : '0'
+            }));
+          }
+        };
+        drawLightHead(16, 'N-S', nsLights);
+        drawLightHead(196, 'E-W', ewLights);
+        // Center state pills S0..S3
+        ['S0 (00)', 'S1 (01)', 'S2 (10)', 'S3 (11)'].forEach(function (sl, sIdx) {
+          var activeS = !eRed && (sIdx === decVal);
+          var sy = 24 + sIdx * 26;
+          trSvg.appendChild(elSvg('rect', {
+            x: 84, y: sy, width: 92, height: 21, rx: 6,
+            fill: activeS ? 'rgba(2, 132, 199, 0.2)' : themeColors().gateFill,
+            stroke: activeS ? themeColors().accent : themeColors().gateStroke, 'stroke-width': activeS ? '2' : '1.4'
+          }));
+          trSvg.appendChild(elSvg('text', {
+            x: 130, y: sy + 14, 'text-anchor': 'middle', 'font-size': '10px', 'font-weight': '800',
+            'font-family': 'JetBrains Mono, monospace',
+            fill: activeS ? themeColors().accent : themeColors().muted
+          }, sl));
         });
       }
     }
@@ -1382,6 +1504,11 @@
       seqState.dInput = seqState.dInput ? 0 : 1;
       renderSeqTab();
     });
+    var btnEmerg = document.getElementById('btnToggleEmerg');
+    if (btnEmerg) btnEmerg.addEventListener('click', function () {
+      seqState.emergOverride = !seqState.emergOverride;
+      renderSeqTab();
+    });
   }
 
   function drawSeqWaveform(countBits) {
@@ -1403,6 +1530,11 @@
     if (seqState.mode === 'dff') {
       tracks.push({ label: 'D', color: '#FBBF24', type: 'd' });
       tracks.push({ label: 'Q', color: '#22C55E', type: 'q', idx: 0 });
+    } else if (seqState.mode === 'traffic') {
+      tracks.push({ label: 'Q1', color: '#A78BFA', type: 'q', idx: 1 });
+      tracks.push({ label: 'Q0', color: '#38BDF8', type: 'q', idx: 0 });
+      tracks.push({ label: 'NS_G', color: '#22C55E', type: 'fn', fn: function (s) { return (s.q[1] === 0 && s.q[0] === 0) ? 1 : 0; } });
+      tracks.push({ label: 'EW_G', color: '#F472B6', type: 'fn', fn: function (s) { return (s.q[1] === 1 && s.q[0] === 0) ? 1 : 0; } });
     } else {
       for (var i = countBits - 1; i >= 0; i--) {
         tracks.push({ label: 'Q' + i, color: i === 0 ? '#22C55E' : (i === 1 ? '#A78BFA' : (i === 2 ? '#F472B6' : '#FBBF24')), type: 'q', idx: i });
@@ -1445,11 +1577,16 @@
           if (idx === 0) ctx.moveTo(x0, yLo);
           ctx.lineTo(x0, yHi); ctx.lineTo(xm, yHi); ctx.lineTo(xm, yLo); ctx.lineTo(x1, yLo);
         } else {
-          var val = tr.type === 'd' ? samp.d : samp.q[tr.idx];
+          var readTrackBit = function (s) {
+            if (tr.type === 'd') return s.d;
+            if (tr.type === 'fn') return tr.fn(s);
+            return s.q[tr.idx];
+          };
+          var val = readTrackBit(samp);
           var y = val ? yHi : yLo;
           if (idx === 0) ctx.moveTo(x0, y);
           else {
-            var prev = tr.type === 'd' ? hist[idx - 1].d : hist[idx - 1].q[tr.idx];
+            var prev = readTrackBit(hist[idx - 1]);
             if (prev !== val) ctx.lineTo(x0, y);
           }
           ctx.lineTo(x1, y);
@@ -1476,9 +1613,16 @@
         panels.forEach(function (p) {
           p.classList.toggle('is-active', p.id === target);
         });
-        if (target === 'lab-tab-seq') drawSeqWaveform(seqState.mode === 'dff' ? 1 : (seqState.mode === 'bin3' ? 3 : 4));
+        if (target === 'lab-tab-seq') drawSeqWaveform(seqState.mode === 'dff' ? 1 : (seqState.mode === 'traffic' ? 2 : (seqState.mode === 'bin3' ? 3 : 4)));
       });
     });
+
+    window.openLabSeqMode = function (modeKey) {
+      var seqBtn = document.querySelector('.lab-tab-btn[data-lab-tab="lab-tab-seq"]');
+      if (seqBtn) seqBtn.click();
+      seqState.mode = modeKey || 'traffic';
+      resetSeqLab();
+    };
 
     renderAoiTab();
     renderComboTab();
