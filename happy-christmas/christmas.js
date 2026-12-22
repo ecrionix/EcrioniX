@@ -16,7 +16,8 @@
     name: LS_PREFIX + 'name',
     localLights: LS_PREFIX + 'local_lights',
     localVisits: LS_PREFIX + 'local_visits',
-    localShares: LS_PREFIX + 'local_shares'
+    localShares: LS_PREFIX + 'local_shares',
+    localRecent: LS_PREFIX + 'local_recent'
   };
 
   const MILESTONES = [
@@ -440,24 +441,42 @@
   }
 
   /* ── Firestore Integration (Graceful Fallback) ──────────────────────── */
+  let visitCounted = false;
+  let dbFailed = false;
+
   function loadLocalFallback() {
     state.lights = parseInt(lsGet(STORAGE.localLights, '0'), 10) || 0;
     state.visits = parseInt(lsGet(STORAGE.localVisits, '0'), 10) || 0;
     state.shares = parseInt(lsGet(STORAGE.localShares, '0'), 10) || 0;
+    try {
+      const r = JSON.parse(lsGet(STORAGE.localRecent, '[]'));
+      if (Array.isArray(r)) state.recent = r.slice(0, 14);
+    } catch (e) {}
   }
 
   function saveLocalFallback() {
     lsSet(STORAGE.localLights, state.lights);
     lsSet(STORAGE.localVisits, state.visits);
     lsSet(STORAGE.localShares, state.shares);
+    try { lsSet(STORAGE.localRecent, JSON.stringify(state.recent.slice(0, 14))); } catch (e) {}
+  }
+
+  function recordVisitOnce() {
+    if (visitCounted) return;
+    visitCounted = true;
+    if (!lsGet(STORAGE.visited, '')) {
+      lsSet(STORAGE.visited, '1');
+      incField('visits');
+    }
   }
 
   function initFirebase() {
+    loadLocalFallback();
     if (typeof firebase === 'undefined' || !window.ECRIONIX_FB_CONFIG) {
       state.dbConnected = false;
+      dbFailed = true;
       state.dbStatusText = 'OFFLINE / LOCAL MODE';
-      loadLocalFallback();
-      if (!lsGet(STORAGE.visited, '')) { state.visits += 1; lsSet(STORAGE.visited, '1'); saveLocalFallback(); }
+      recordVisitOnce();
       renderUI();
       return;
     }
@@ -468,59 +487,65 @@
       statsRef = db.collection('christmas2026').doc('stats');
 
       statsRef.onSnapshot(snap => {
+        if (dbFailed) return;
         state.dbConnected = true;
         if (snap.exists) {
           const d = snap.data() || {};
           state.lights = Number(d.lights || 0);
           state.visits = Number(d.visits || 0);
           state.shares = Number(d.shares || 0);
+          saveLocalFallback();
+        } else {
+          // Document not created yet — keep 0 from global DB & initialize visit cleanly
+          state.lights = 0;
+          state.visits = 0;
+          state.shares = 0;
         }
+        recordVisitOnce();
         renderUI();
       }, err => {
         state.dbConnected = false;
+        dbFailed = true;
         state.dbStatusText = 'LOCAL PREVIEW (DB RULES PENDING)';
         loadLocalFallback();
+        recordVisitOnce();
         renderUI();
         console.warn('Christmas DB listener fallback:', err && err.code);
       });
-
-      // Count unique visit once per browser
-      if (!lsGet(STORAGE.visited, '')) {
-        lsSet(STORAGE.visited, '1');
-        incField('visits');
-      }
 
       // Listen to recent lighters
       db.collection('christmas2026_recent')
         .orderBy('ts', 'desc')
         .limit(14)
         .onSnapshot(q => {
+          if (dbFailed) return;
           state.recent = q.docs.map(d => d.data());
+          saveLocalFallback();
           renderUI();
         }, () => {});
     } catch (e) {
       state.dbConnected = false;
+      dbFailed = true;
       state.dbStatusText = 'LOCAL PREVIEW';
       loadLocalFallback();
+      recordVisitOnce();
       renderUI();
     }
   }
 
   function incField(field) {
-    if (state.dbConnected && statsRef && typeof firebase !== 'undefined') {
+    // Immediate optimistic update + localStorage persistence (prevents reset/flash on reload)
+    state[field] += 1;
+    saveLocalFallback();
+    if (state.dbConnected && !dbFailed && statsRef && typeof firebase !== 'undefined') {
       const payload = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
       payload[field] = firebase.firestore.FieldValue.increment(1);
       statsRef.set(payload, { merge: true }).catch(() => {
         state.dbConnected = false;
+        dbFailed = true;
         state.dbStatusText = 'LOCAL PREVIEW (DB RULES PENDING)';
-        state[field] += 1;
-        saveLocalFallback();
         renderUI();
       });
-    } else {
-      state[field] += 1;
-      saveLocalFallback();
-      renderUI();
     }
   }
 
@@ -528,9 +553,10 @@
     const clean = sanitizeName(name);
     if (!clean) return;
     const color = BULB_COLORS[Math.floor(Math.random() * BULB_COLORS.length)];
-    // Show instantly in UI
+    // Show instantly in UI & persist locally
     state.recent = [{ name: clean, color }, ...state.recent.filter(r => r.name !== clean)].slice(0, 14);
-    if (state.dbConnected && db && typeof firebase !== 'undefined') {
+    saveLocalFallback();
+    if (state.dbConnected && !dbFailed && db && typeof firebase !== 'undefined') {
       db.collection('christmas2026_recent').add({
         name: clean,
         color,
@@ -564,8 +590,6 @@
     }
 
     incField('lights');
-    if (!state.dbConnected) { /* already updated above */ }
-    else { state.lights += 1; } // snappy optimistic paint until snapshot arrives
 
     playSparkChord(state.myTaps);
     spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.34, 22);
@@ -589,7 +613,6 @@
 
   function awardShareBonus(channel) {
     incField('shares');
-    if (state.dbConnected) state.shares += 1;
     // Award +1 bonus spark (capped sensibly so people don't farm infinitely without sharing)
     if (state.shareBonusLeft < 3) {
       state.shareBonusLeft += 1;
@@ -672,6 +695,7 @@
     if (inp && state.myName) inp.value = state.myName;
 
     buildTreeSVG();
+    loadLocalFallback();
     initSnowCanvas();
     updateCountdown();
     setInterval(updateCountdown, 1000);
