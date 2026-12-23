@@ -59,14 +59,14 @@ endmodule`
     {
       num: 2,
       id: "ep02",
-      status: "soon",
-      badge: "EP 02 • COMING SOON",
-      title: "SystemVerilog Interfaces, Modports & Clocking Blocks",
+      status: "live",
+      badge: "EP 02 • LIVE",
+      title: "SystemVerilog Interface & Clocking Blocks in 78s! (Zero Race Bugs)",
       shortTitle: "Interfaces & Race-Free Clocking",
-      duration: "Short",
-      youtubeId: "",
-      youtubeUrl: "",
-      thumbnail: "",
+      duration: "1:18",
+      youtubeId: "KQ8dQ_2twOM",
+      youtubeUrl: "https://youtu.be/KQ8dQ_2twOM",
+      thumbnail: "https://i.ytimg.com/vi/KQ8dQ_2twOM/hqdefault.jpg",
       topics: ["interface", "modport", "clocking block", "#1step skew", "always_ff"],
       summary: "Stop passing dozens of loose wires into every testbench block! Bundle signals into an adder_if interface with modports and clocking blocks (input #1step / output #1) to eliminate testbench race conditions.",
       takeaways: [
@@ -74,7 +74,7 @@ endmodule`
         "modport enforces clean signal directions for DUT vs driver/monitor.",
         "Clocking blocks sample right before the edge (#1step) and drive after (#1) to eliminate races."
       ],
-      codeLabel: "Ep 02 Preview — adder_if Interface & Clocking Block",
+      codeLabel: "Ep 02 Companion — adder_if Interface & Clocking Block",
       code: `interface adder_if (input logic clk);
   logic [3:0] a, b;
   logic [4:0] sum;
