@@ -11,11 +11,11 @@ window.ECRIONIX_VIDEO_SERIES = [
     categoryLabel: "Verification",
     accent: "#6d28d9",
     url: "/scratch-to-uvm-pro/",
-    liveCount: 2,
-    latestTitle: "Ep 2: SystemVerilog Interface & Clocking Blocks in 78s!",
-    thumb: "https://i.ytimg.com/vi/KQ8dQ_2twOM/hqdefault.jpg",
-    summary: "Master SystemVerilog testbenches, interfaces, clocking blocks, OOP & UVM one 78-second episode at a time — with runnable companion code.",
-    tags: ["SystemVerilog", "UVM", "Testbench", "Clocking Blocks"]
+    liveCount: 5,
+    latestTitle: "Ep 5 (Finale): Full UVM Architecture & Phases in 64s!",
+    thumb: "https://i.ytimg.com/vi/__HwrgkY2nk/hqdefault.jpg",
+    summary: "Complete 5-episode series: SystemVerilog testbenches, interfaces, clocking blocks, rand/randc OOP, mailboxes, scoreboards & full UVM architecture.",
+    tags: ["Complete Series", "SystemVerilog", "UVM", "Phases"]
   },
   {
     id: "cdc",
@@ -24,10 +24,10 @@ window.ECRIONIX_VIDEO_SERIES = [
     categoryLabel: "CDC & Timing",
     accent: "#0284c7",
     url: "/videos/cdc/",
-    liveCount: 1,
-    latestTitle: "Ep 1: What Is CDC & Metastability?",
-    thumb: "https://i.ytimg.com/vi/4xhA7v8XQao/hqdefault.jpg",
-    summary: "Bite-sized visual breakdown of all 10 classic Clock Domain Crossing interview topics — starting with metastability & MTBF math.",
-    tags: ["CDC", "Metastability", "MTBF", "2-FF Sync"]
+    liveCount: 5,
+    latestTitle: "Ep 5: NEVER Put a 2-FF Sync on a Multi-Bit Bus!",
+    thumb: "https://i.ytimg.com/vi/MxhDWBKVaN4/hqdefault.jpg",
+    summary: "Bite-sized visual breakdown of all 10 classic Clock Domain Crossing interview topics — metastability, 2-FF, pulse sync, edge detect & multi-bit skew.",
+    tags: ["CDC", "Metastability", "2-FF Sync", "Multi-Bit"]
   }
 ];
