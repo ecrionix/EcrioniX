@@ -1,4 +1,11 @@
 (function(){
+  if(!window.__ecxGlobalFooterLoaded && !window.__ecxGlobalFooterLoading && ![].some.call(document.scripts,function(s){return s.src&&s.src.indexOf('global-footer.js')!==-1;})){
+    window.__ecxGlobalFooterLoading=true;
+    var gf=document.createElement('script');
+    gf.src='/assets/global-footer.js?v=2';
+    gf.defer=true;
+    document.head.appendChild(gf);
+  }
   if(localStorage.getItem('cc_ecrionix')) return;
   var bar=document.createElement('div');
   bar.id='cc-bar';

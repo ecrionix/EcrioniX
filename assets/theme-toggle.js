@@ -156,6 +156,19 @@
 
     // Ensure EcrioniX Assistant & Global Floating WhatsApp Component are active
     ensureBotScript();
+
+    // Ensure Unified Global Footer is active across all public pages
+    ensureFooterScript();
+  }
+
+  function ensureFooterScript() {
+    if (window.__ecxGlobalFooterLoaded || window.__ecxGlobalFooterLoading) return;
+    if ([].some.call(document.scripts, function (s) { return s.src && s.src.indexOf('global-footer.js') !== -1; })) return;
+    window.__ecxGlobalFooterLoading = true;
+    var s = document.createElement('script');
+    s.src = '/assets/global-footer.js?v=2';
+    s.defer = true;
+    document.head.appendChild(s);
   }
 
   function ensureBotScript() {
