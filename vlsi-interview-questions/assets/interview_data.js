@@ -1,6 +1,6 @@
 // =============================================================================
 // EcrioniX VLSI Interview Questions & Practice Hub - Central Data Engine
-// 196+ Verified Technical Questions, 15 Coding Challenges, 9 Scenarios, 12 Company Guides
+// 321 Verified Technical Questions, 15 Coding Challenges, 9 Scenarios, 12 Company Guides
 // =============================================================================
 
 const ECX_INTERVIEW_CATEGORIES = [
@@ -220,6 +220,23 @@ const ECX_INTERVIEW_CATEGORIES = [
       "Warp Scheduling",
       "Frame Buffer & Texture Pipelines",
       "NoC Interconnect"
+    ]
+  },
+  {
+    "id": "protocols",
+    "name": "Protocols & Interconnect",
+    "slug": "protocols",
+    "icon": "\ud83d\udd17",
+    "badge": "cat-proto",
+    "desc": "AXI4/Lite/Stream, APB, AHB, PCIe Gen5/6, DDR5, HBM3, CXL, UCIe, SPI, I\u00b2C, UART, DMA, and cache coherency protocols.",
+    "topics": [
+      "AXI4 / Lite / Stream",
+      "APB & AHB",
+      "PCIe Stack & LTSSM",
+      "SPI / I\u00b2C / UART",
+      "DDR5 & HBM3",
+      "CXL & UCIe Chiplets",
+      "MESI / MOESI Coherence"
     ]
   }
 ];
@@ -4735,15 +4752,2505 @@ const ECX_QUESTIONS = [
       "How does asynchronous copy (cuda::memcpy_async / TMA in Hopper) bypass register files when loading from global to shared memory?"
     ],
     "relatedLab": "/gpu-master/2x2-pixel-gpu/"
+  },
+  {
+    "id": "Q-VER-08",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between casex, casez, and case in Verilog? Which is safest for synthesis?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "case matches exact 4-state bits (0, 1, x, z). casez treats z and ? as don't-care bits. casex treats x, z, and ? as don't-care bits. For synthesis, case or casez (with ? only in constants, never in the selector) is preferred over casex.",
+    "detailedExplanation": "casex masks X values in simulation, which can silently hide uninitialized signals or reset bugs and cause simulation-vs-synthesis mismatches because synthesis treats X as don't-care optimization hints rather than matching a literal X.",
+    "codeSnippet": "always @(*) begin\n  casez (req)\n    4'b1???: grant = 4'b1000;\n    4'b01??: grant = 4'b0100;\n    4'b001?: grant = 4'b0010;\n    4'b0001: grant = 4'b0001;\n    default: grant = 4'b0000;\n  endcase\nend",
+    "example": "Priority encoder using casez avoids hiding X-propagation bugs during RTL simulation.",
+    "commonMistakes": "Using casex when req is 4'bxxxx matches the first branch silently and passes faulty simulation.",
+    "followUps": [
+      "How does SystemVerilog unique case or priority case affect synthesis?",
+      "Why should you always place default: in case statements?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 197
+  },
+  {
+    "id": "Q-VER-09",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What causes simulation vs. synthesis mismatch in Verilog? List the top 4 causes.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "The top 4 causes are: (1) incomplete sensitivity lists in Verilog-1995 always @(a) blocks, (2) mixing blocking = and non-blocking <= or reading/writing signals in race-prone order, (3) casex / X-optimism masking uninitialized states, and (4) ignoring bit-width truncation, #delay statements, or initial blocks during synthesis.",
+    "detailedExplanation": "Synthesis tools build hardware purely from structural logic and ignore #delays and behavioral initial assignments (in ASIC flows). Simulators execute events sequentially via the event queue, so missing sensitivity signals hold stale values in sim while real gates update continuously.",
+    "codeSnippet": "// Bug: missing 'b' in sensitivity list -> sim != synth!\nalways @(a) y = a & b;\n// Fix: always @(*) or SystemVerilog always_comb\nalways @(*) y = a & b;",
+    "example": "A combinational always @(a) missing b holds stale output in simulation while real gates update continuously.",
+    "commonMistakes": "A missing signal in @(a) passes gate-level checks incorrectly or fails only in RTL regression.",
+    "followUps": [
+      "How do full_case / parallel_case pragmas introduce mismatches?",
+      "Why does ASIC synthesis ignore #5 delays?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 198
+  },
+  {
+    "id": "Q-VER-10",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between == (logical equality) and === (case equality) in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "== returns 1'bx if either operand contains x or z, whereas === performs an exact bit-by-bit 4-state comparison and always returns 1'b0 or 1'b1. Only == is synthesizable.",
+    "detailedExplanation": "In testbenches, if (sig == 1'b1) evaluates to false when sig === 1'bx, which can silently skip error checks (like $error inside an if (out != exp) block!). Using !== in checkers catches X-state bugs immediately.",
+    "codeSnippet": "// Testbench checker trap:\nif (actual !== expected) $fatal(1, \"Mismatch or X: %b vs %b\", actual, expected);",
+    "example": "",
+    "commonMistakes": "A reset bug leaving an output at X slips right past if (y != 4'h5) because X != 5 evaluates to X (treated as false).",
+    "followUps": [
+      "Why is === unsynthesizable?",
+      "How does SystemVerilog assert treat X values?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 199
+  },
+  {
+    "id": "Q-VER-11",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between wire and reg in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "wire is a net driven continuously by assign, module outputs, or gates; it stores no value. reg is a variable assigned inside procedural blocks (always or initial). Crucially, declaring a signal reg does NOT always infer a hardware flip-flop.",
+    "detailedExplanation": "If a reg is assigned in a combinational always @(*) block with every branch covered, synthesis builds pure combinational gates (MUXes/AND/OR) with zero flip-flops. Only edge-triggered always @(posedge clk) infers flip-flops.",
+    "codeSnippet": "wire w = a & b;            // continuous net\nreg  y;\nalways @(*) y = a | b;     // pure OR gate, NOT a flop!",
+    "example": "",
+    "commonMistakes": "Interviewers frequently ask whether reg always means register \u2014 the right answer is NO.",
+    "followUps": [
+      "How did SystemVerilog unify wire and reg with logic?",
+      "Can a reg be driven by two separate always blocks?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 200
+  },
+  {
+    "id": "Q-VER-12",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "Explain generate blocks (for, if, case) in Verilog. When are they evaluated?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "generate blocks conditionally or iteratively instantiate hardware structures (modules, always blocks, assign statements) at elaboration time before simulation or synthesis begins, using constant genvar or parameter values.",
+    "detailedExplanation": "Unlike procedural for loops inside an always block (which unroll behavior for one signal vector), generate for replicates entire submodules or independent signal slices with unique hierarchical instance names.",
+    "codeSnippet": "genvar i;\ngenerate\n  for (i = 0; i < N; i = i + 1) begin : g_slice\n    full_adder u_fa (.a(a[i]), .b(b[i]), .cin(c[i]), .sum(sum[i]), .cout(c[i+1]));\n  end\nendgenerate",
+    "example": "",
+    "commonMistakes": "Used for N-bit ripple-carry adders, configurable pipeline depths, and optional ECC bypass logic.",
+    "followUps": [
+      "Why must you name the begin : g_slice block inside generate?",
+      "What is the difference between genvar and integer?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 201
+  },
+  {
+    "id": "Q-VER-13",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What happens during bit-width mismatch and signed/unsigned mixing in Verilog expressions?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "If ANY single operand in a Verilog arithmetic expression is unsigned, the entire expression is evaluated as unsigned \u2014 causing subtle sign-extension and comparison bugs.",
+    "detailedExplanation": "Verilog also extends operands to the width of the widest operand in the expression (including the left-hand side of an assignment, known as context-determined width). Always cast explicitly with $signed() / $unsigned() and verify MSB sign extension.",
+    "codeSnippet": "reg signed [3:0] a = -4'sd2; // 1110 (-2)\nreg        [3:0] b =  4'd1;  // 0001 (+1)\nwire signed [4:0] sum_bad  = a + b;          // unsigned -> 15!\nwire signed [4:0] sum_good = a + $signed({1'b0, b}); // -1!",
+    "example": "",
+    "commonMistakes": "DSP filters and MAC units silently wrap negative samples into huge positive numbers when mixing signed data with unsigned coefficients.",
+    "followUps": [
+      "How does $signed() behave on a part-select a[3:0]?",
+      "What are self-determined vs context-determined bit widths?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 202
+  },
+  {
+    "id": "Q-VER-14",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between a function and a task in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "A function executes in zero simulation time (no #, @, or wait), returns a single value, must have at least one input, and cannot call tasks. A task can consume simulation time, have input/output/inout ports, return zero or more values, and call both functions and tasks.",
+    "detailedExplanation": "In synthesizable RTL, functions are widely used for pure combinational helpers (parity calculation, clog2, CRC step, bit-reverse). Tasks are typically used in testbenches for bus transactions (read/write sequences).",
+    "codeSnippet": "function automatic integer clog2(input integer v);\n  integer n; begin\n    v = v - 1; for (n = 0; v > 0; n = n + 1) v = v >> 1; clog2 = n;\n  end\nendfunction",
+    "example": "",
+    "commonMistakes": "Replacing repeated CRC XOR trees with a synthesizable combinational function keeps RTL clean and bug-free.",
+    "followUps": [
+      "Why add automatic to recursive Verilog functions?",
+      "Can a task be synthesized if it contains no timing controls?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 203
+  },
+  {
+    "id": "Q-VER-15",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "Why does a + b lose carry-out if assigned to a same-width signal, and how do you preserve it?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Verilog determines operand widths from the maximum width across both RHS and LHS. Assigning two N-bit operands to an N-bit output silently truncates bit N (the carry-out); assigning to an (N+1)-bit output preserves it.",
+    "detailedExplanation": "For intermediate expressions or concatenations ({carry, sum} = a + b + cin), {carry, sum} provides the (N+1)-bit context width so no carry bit is dropped.",
+    "codeSnippet": "wire [7:0] a, b;\nwire [7:0] sum;\nwire       cout;\nassign {cout, sum} = a + b; // 9-bit context keeps carry!",
+    "example": "",
+    "commonMistakes": "Overflow detection bugs in counters and ALUs often trace back to self-determined comparisons like (a + b) > 8'hFF (always false if a,b are 8-bit!).",
+    "followUps": [
+      "What width is a + b inside if ((a + b) > 255)?",
+      "How do you detect signed two's-complement overflow?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 204
+  },
+  {
+    "id": "Q-VER-16",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "Explain the difference between synchronous reset and asynchronous reset in Verilog flip-flops.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "A synchronous reset is checked only on the active clock edge (always @(posedge clk)), so it is part of the data path and needs a live clock. An asynchronous reset is listed in the sensitivity list (always @(posedge clk or negedge rst_n)) and resets the flip-flop immediately even with no clock.",
+    "detailedExplanation": "Async reset asserts safely even before PLL lock, but its deassertion must be synchronized to the clock (reset synchronizer) to prevent recovery/removal metastability.",
+    "codeSnippet": "// Async active-LOW reset\nalways @(posedge clk or negedge rst_n)\n  if (!rst_n) q <= 1'b0;\n  else        q <= d;\n// Sync active-LOW reset\nalways @(posedge clk)\n  if (!rst_n) q <= 1'b0;\n  else        q <= d;",
+    "example": "",
+    "commonMistakes": "FPGAs prefer synchronous reset to pack logic cleanly into LUTs/DSP slices; many ASICs use async-assert, sync-deassert.",
+    "followUps": [
+      "How does async reset affect setup/hold vs recovery/removal?",
+      "Why can sync reset increase combinational logic depth?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 205
+  },
+  {
+    "id": "Q-VER-17",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What are full_case and parallel_case synthesis directives, and why are they considered evil?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "// synopsys full_case tells synthesis that unlisted case branches never occur (avoiding latches). parallel_case tells synthesis branches are mutually exclusive (building a flat mux instead of priority logic). Both are ignored by simulators, creating silent pre- vs post-synthesis mismatches!",
+    "detailedExplanation": "If an unexpected state or multiple matching bits ever appear in real silicon, synthesis may optimize the hardware into completely different logic than RTL simulation verified.",
+    "codeSnippet": "// Bad: simulator checks priority, synthesis builds flat OR-mux!\ncasez (req) // synopsys parallel_case\n  2'b1?: y = 2'b10;\n  2'b?1: y = 2'b01;\nendcase",
+    "example": "",
+    "commonMistakes": "Banned in most modern ASIC lint policies (SpyGlass/VC SpyGlass) in favor of explicit default: and clean coding style.",
+    "followUps": [
+      "How did SystemVerilog unique / priority improve visibility?",
+      "What happens if an FSM enters an unreachable state with full_case?"
+    ],
+    "relatedLab": "/synthesis/",
+    "num": 206
+  },
+  {
+    "id": "Q-VER-18",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between named port connection (.a(sig)) and positional port connection?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Positional connection matches ports strictly by declaration order (fragile \u2014 reordering ports silently breaks wiring). Named connection (.port(wire)) binds explicitly by port name, catches typos at compile time, and is mandatory in production RTL.",
+    "detailedExplanation": "In SystemVerilog, .port (implicit name) and .* (wildcard) reduce boilerplate while preserving compile-time name safety.",
+    "codeSnippet": "alu u_alu (.clk(clk), .a(op_a), .b(op_b), .y(res)); // safe",
+    "example": "",
+    "commonMistakes": "One swapped port in a positional instantiation of a 30-port AXI bridge can consume days of debug.",
+    "followUps": [
+      "What risk comes with .* wildcard connections in large blocks?",
+      "How do unconnected output ports behave?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 207
+  },
+  {
+    "id": "Q-VER-19",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "Explain tri, wand, wor, and inout bidirectional ports in Verilog.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "inout models bidirectional pads (like I2C SDA or SDRAM DQ) driven selectively via tri-state buffers (1'bz). tri behaves identically to wire for clarity, while wand/wor model wired-AND/wired-OR multi-driver nets (legacy/off-chip).",
+    "detailedExplanation": "Modern internal ASIC/FPGA fabric avoids internal tri-states (replacing them with muxes) because floating nodes burn static power and complicate DFT scan testing. Tri-states are kept strictly at I/O pads.",
+    "codeSnippet": "assign sda_out_en = drive_low;\nassign sda_pad = sda_out_en ? 1'b0 : 1'bz; // open-drain I2C\nassign sda_in  = sda_pad;",
+    "example": "",
+    "commonMistakes": "I2C open-drain pads drive only 0 or Z, letting an external pull-up resistor create logic 1.",
+    "followUps": [
+      "Why are internal tri-state buses avoided inside ASIC cores?",
+      "What happens when two active drivers output 1 and 0 on a wire?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 208
+  },
+  {
+    "id": "Q-VER-20",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between inertial delay and transport delay, and how do # delays work in Verilog?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "An assignment delay assign #5 y = a; behaves like inertial delay (pulses shorter than 5 ns are filtered out). A non-blocking intra-assignment delay y <= #5 a; behaves like transport delay (every pulse shifts by 5 ns without filtering).",
+    "detailedExplanation": "In blocking  #5 y = a;, execution suspends for 5 ns before sampling a, which can drop transitions. Intra-assignment delays are strictly for behavioral testbench/gate modeling and ignored in synthesis.",
+    "codeSnippet": "y <= #5 a;       // transport: delays every transition by 5 ns\nassign #5 z = a; // inertial: glitches < 5 ns are swallowed",
+    "example": "",
+    "commonMistakes": "Glitch filtering matters when modeling PCB traces or analog comparators in testbenches.",
+    "followUps": [
+      "Why is a = #5 b; different from #5 a = b;?",
+      "Which delay model do SDF gate-level simulations use?"
+    ],
+    "relatedLab": "/topics/why-rtl-simulation-is-slow/",
+    "num": 209
+  },
+  {
+    "id": "Q-VER-21",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "How do you implement an edge detector (rising, falling, or dual-edge) in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Delay the synchronous input signal by 1 flip-flop (sig_d <= sig;), then compare current and delayed values: rising edge = sig & ~sig_d, falling edge = ~sig & sig_d, any edge = sig ^ sig_d.",
+    "detailedExplanation": "Edge detection outputs a clean 1-clock-cycle pulse. If sig comes from an asynchronous clock domain or button, synchronize it through a 2-FF synchronizer BEFORE feeding it into sig_d!",
+    "codeSnippet": "always @(posedge clk or negedge rst_n) begin\n  if (!rst_n) sig_d <= 1'b0;\n  else        sig_d <= sig_sync;\nend\nwire rise_pulse =  sig_sync & ~sig_d;\nwire fall_pulse = ~sig_sync &  sig_d;",
+    "example": "",
+    "commonMistakes": "Reused inside UART start-bit detection, SPI edge sampling, and CDC pulse synchronizers.",
+    "followUps": [
+      "What breaks if you apply edge detection directly to an unsynchronized signal?",
+      "How many cycles wide is rise_pulse?"
+    ],
+    "relatedLab": "/videos/cdc/",
+    "num": 210
+  },
+  {
+    "id": "Q-VER-22",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between ifdef, ifndef, define, and parameter?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": " define  /  ifdef  are global text preprocessor directives resolved across compilation order before parsing. parameter is a typed, module-scoped constant that can be overridden cleanly per instance (#( .WIDTH(32) )).",
+    "detailedExplanation": "Overusing  define  for bus widths creates global namespace collisions and breaks multi-instance parameterization (e.g., having both a 16-bit and a 64-bit FIFO in the same chip). Reserve  ifdef  for simulation-only code, FPGA/ASIC targets, or debug hooks.",
+    "codeSnippet": "module fifo #(parameter WIDTH = 8, parameter DEPTH = 16) (input clk);\n  localparam PTR_W = $clog2(DEPTH);\nendmodule",
+    "example": "",
+    "commonMistakes": "One compilation unit defines  define WIDTH 32  and accidentally overrides an unrelated IP block.",
+    "followUps": [
+      "What happens if a  define  file is compiled in the wrong order?",
+      "Why use localparam for derived widths like PTR_W?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 211
+  },
+  {
+    "id": "Q-VER-23",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "How do you avoid inadvertent latch inference in if-else and case blocks?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Assign a default value to every output at the very top of the combinational always @(*) block before any if or case, AND include a default: branch in case statements.",
+    "detailedExplanation": "Default-at-top guarantees every output has a driver on every control path \u2014 even if a future engineer adds a new if condition and forgets the else branch.",
+    "codeSnippet": "always @(*) begin\n  next_state = state; // default prevents latch!\n  valid_out  = 1'b0;\n  case (state)\n    IDLE: if (go) next_state = RUN;\n    RUN:  begin valid_out = 1'b1; next_state = IDLE; end\n    default: next_state = IDLE;\n  endcase\nend",
+    "example": "",
+    "commonMistakes": "Unintended latches break scan chains, hide timing loops, and cause DFT coverage drops.",
+    "followUps": [
+      "How does SystemVerilog always_comb help catch latches?",
+      "When IS a latch intentionally used in ASIC design (e.g. ICG)?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 212
+  },
+  {
+    "id": "Q-VER-24",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What is the difference between a Mealy and a Moore FSM in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "In a Moore FSM, outputs depend only on the current state (out = f(state)), changing synchronously on clock edges. In a Mealy FSM, outputs depend on both current state AND current inputs (out = f(state, in)), responding one cycle earlier but risking combinational glitch propagation.",
+    "detailedExplanation": "Mealy FSMs often need fewer states for sequence detectors (e.g., 1011 overlap detector), while Moore FSMs (or registered Mealy outputs) are safer on chip-to-chip or inter-block timing boundaries because they break combinational input-to-output paths.",
+    "codeSnippet": "// Moore output:\nassign match = (state == S_MATCH);\n// Mealy output:\nassign match = (state == S_101) && (din == 1'b1);",
+    "example": "",
+    "commonMistakes": "In AXI/APB interfaces, exposing Mealy combinational paths between READY and VALID can create combinational loops across modules.",
+    "followUps": [
+      "How do you eliminate glitches on a Mealy output?",
+      "Why do registered FSM outputs simplify STA?"
+    ],
+    "relatedLab": "/tools/fsm-lab/",
+    "num": 213
+  },
+  {
+    "id": "Q-VER-25",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "How do you design a divide-by-N counter (or clock divider) with enable pulse instead of a generated clock?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Rather than driving flip-flop .clk pins with a counter output (creating a ripple/generated clock), keep one master clock on every flip-flop and generate a single-cycle clk_en strobe every N cycles.",
+    "detailedExplanation": "Generated/gated clocks from flip-flop logic cause clock skew, extra clock tree domains, hold violations, and messy SDC constraints. Using a synchronous clk_en preserves single-clock timing closure and clean DFT scan stitching.",
+    "codeSnippet": "reg [3:0] cnt;\nwire tick = (cnt == 4'd9);\nalways @(posedge clk or negedge rst_n) begin\n  if (!rst_n) cnt <= 4'd0;\n  else        cnt <= tick ? 4'd0 : cnt + 4'd1;\nend\n// Downstream flop uses: if (tick) data_q <= data_d;",
+    "example": "",
+    "commonMistakes": "Standard UART baud-rate tick generators use tick enables at 16\u00d7 oversampling rather than dividing the global clock.",
+    "followUps": [
+      "When DO you actually need a separate divided clock?",
+      "How does synthesis map if (tick) into an ICG cell?"
+    ],
+    "relatedLab": "/sta/",
+    "num": 214
+  },
+  {
+    "id": "Q-VER-26",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "What does replication {N{expr}} do in Verilog, and how is it used for sign extension?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "The replication operator {N{expr}} concatenates N copies of expr. It is the cleanest synthesizable idiom for manual sign extension, bit masking, and initializing parameterized vectors.",
+    "detailedExplanation": "Remember N must be a compile-time constant expression. Mixing dynamic indices inside replication fails elaboration.",
+    "codeSnippet": "wire [7:0]  in8;\nwire [15:0] sext16 = {{8{in8[7]}}, in8}; // sign-extend 8 -> 16 bits\nwire [31:0] all1   = {32{1'b1}};",
+    "example": "",
+    "commonMistakes": "Using {{(OUT_W-IN_W){x[IN_W-1]}}, x} works cleanly across any parameter combination.",
+    "followUps": [
+      "What if OUT_W == IN_W with {0{x[7]}}?",
+      "Can {{N{1'b0}}, x} cause issues if N evaluates negative?"
+    ],
+    "relatedLab": "/verilog/",
+    "num": 215
+  },
+  {
+    "id": "Q-VER-27",
+    "category": "verilog",
+    "categoryName": "Verilog HDL",
+    "categoryBadge": "cat-ver",
+    "title": "How do $monitor, $display, and $strobe differ in the Verilog event queue?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "$display prints immediately in the Active region (may show pre-NBA values!). $strobe prints in the Postponed region at the very end of the time step after all <= NBA updates settle. $monitor also fires in the Postponed region automatically whenever any listed argument changes.",
+    "detailedExplanation": "Using $display right after a non-blocking cnt <= cnt + 1; prints the old value of cnt, confusing beginners into thinking their counter is broken!",
+    "codeSnippet": "always @(posedge clk) begin\n  cnt <= cnt + 1;\n  $display(\"OLD cnt = %0d\", cnt);\n  $strobe (\"NEW cnt = %0d\", cnt);\nend",
+    "example": "",
+    "commonMistakes": "Only one $monitor can be active at a time in standard Verilog (calling it again replaces the previous monitor).",
+    "followUps": [
+      "Which region executes $strobe in IEEE 1800?",
+      "Why does $monitor print at most once per time step?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 216
+  },
+  {
+    "id": "Q-SYS-07",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain always_comb, always_ff, and always_latch in SystemVerilog vs. always @(*).",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "always_comb enforces combinational intent (auto-sensitivity including functions, fires at time 0, warns on latches and multiple drivers). always_ff enforces flip-flop inference (posedge/negedge only). always_latch documents intentional latches.",
+    "detailedExplanation": "Unlike Verilog's always @(*), always_comb also descends into called functions when building its sensitivity list, eliminating a notorious Verilog-2001 simulation mismatch bug.",
+    "codeSnippet": "always_ff @(posedge clk or negedge rst_n)\n  if (!rst_n) q <= '0;\n  else        q <= d;\n\nalways_comb y = helper_func(a, b);",
+    "example": "",
+    "commonMistakes": "Lint tools immediately flag a stray latch inside always_comb or a blocking assignment mistake inside always_ff.",
+    "followUps": [
+      "Why does always_comb trigger once at time 0?",
+      "Can another always_ff drive the same variable?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 217
+  },
+  {
+    "id": "Q-SYS-08",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between fork..join, fork..join_any, and fork..join_none?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "fork..join waits until all parallel child threads finish. fork..join_any resumes as soon as any one thread completes (others keep running). fork..join_none spawns threads and continues immediately in the parent without blocking.",
+    "detailedExplanation": "A classic interview trap occurs when spawning threads inside a for loop with fork..join_none \u2014 all threads capture the loop index i unless copied into a local automatic int k = i; variable inside the loop!",
+    "codeSnippet": "for (int i = 0; i < 4; i++) begin\n  automatic int id = i; // critical!\n  fork\n    send_pkt(id);\n  join_none\nend\nwait fork;",
+    "example": "",
+    "commonMistakes": "Essential for watchdogs/timeouts (fork..join_any racing transaction completion against #1us; disable fork;).",
+    "followUps": [
+      "What does disable fork; do and what dangerous side effect can it have?",
+      "How do you safely kill only a specific child thread?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 218
+  },
+  {
+    "id": "Q-SYS-09",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between a mailbox and a semaphore in SystemVerilog?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A mailbox is a FIFO-like communication channel passing transactions/data between threads (put() / get()). A semaphore acts like a bucket of keys (get(n) / put(n)) used purely for synchronization and mutual exclusion over a shared resource.",
+    "detailedExplanation": "A mailbox can be bounded (new(DEPTH)) to model backpressure or unbounded (new()), and parameterized (mailbox #(pkt) mbx) for compile-time type safety.",
+    "codeSnippet": "mailbox #(my_txn) mbx = new(8);\nsemaphore bus_lock = new(1); // mutex (1 key)\nbus_lock.get(1); drive_bus(); bus_lock.put(1);",
+    "example": "",
+    "commonMistakes": "In SystemVerilog OOP testbenches, mailboxes connect Generator\u2192Driver and Monitor\u2192Scoreboard.",
+    "followUps": [
+      "What is the difference between get() and try_get()?",
+      "How does peek() differ from get()?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 219
+  },
+  {
+    "id": "Q-SYS-10",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between a struct, a packed struct, and a union in SystemVerilog?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "An unpacked struct groups heterogeneous fields (even strings/real/arrays) loosely like C. A packed struct packs contiguous 2-state/4-state bits into a single vector usable for arithmetic, slicing, and synthesizable RTL buses. A union overlaps multiple field views over the exact same memory bits.",
+    "detailedExplanation": "Packed structs eliminate brittle manual bit slicing (hdr[15:8]) while synthesizing into identical wires with zero area overhead.",
+    "codeSnippet": "typedef struct packed {\n  logic [3:0] opcode;\n  logic [3:0] dst;\n  logic [7:0] imm;\n} instr_t;\ninstr_t ir;",
+    "example": "",
+    "commonMistakes": "Packet headers, AXI control descriptors, and CPU instruction decoding become far easier to read and debug in waveforms.",
+    "followUps": [
+      "Why must all members of a packed struct be integral types?",
+      "What is a tagged union?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 220
+  },
+  {
+    "id": "Q-SYS-11",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain unique case, priority case, and unique0 case in SystemVerilog.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "unique asserts that at most one branch matches AND at least one matches (parallel + full), issuing simulation runtime warnings on violation. unique0 allows zero matching branches. priority asserts at least one branch matches while preserving top-to-bottom priority order.",
+    "detailedExplanation": "Unlike invisible // synopsys pragmas, unique and priority actively warn in simulation if your assumption ever breaks!",
+    "codeSnippet": "always_comb begin\n  unique case (sel)\n    2'b00: y = a;\n    2'b01: y = b;\n    2'b10: y = c;\n    2'b11: y = d;\n  endcase\nend",
+    "example": "",
+    "commonMistakes": "Watch out for false warnings on glitchy intermediate combinational transitions during simulation time zero.",
+    "followUps": [
+      "Which directive models a parallel mux vs a priority encoder?",
+      "Why can unique case fire spurious warnings inside always_comb?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 221
+  },
+  {
+    "id": "Q-SYS-12",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between a shallow copy (new a), a reference assignment (b = a), and a deep copy in SystemVerilog OOP?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Reference assignment (b = a) makes both handles point to the same object. Shallow copy (b = new a) allocates a new outer object and copies value fields, but still shares handles to nested sub-objects. Deep copy clones both the outer object AND every nested object recursively.",
+    "detailedExplanation": "Mutating b.sub_hdr.addr after a shallow copy silently corrupts a.sub_hdr.addr \u2014 a frequent scoreboard reference-model bug!",
+    "codeSnippet": "function txn clone();\n  txn t = new();\n  t.id = this.id;\n  t.hdr = this.hdr.clone(); // deep copy nested handle!\n  return t;\nendfunction",
+    "example": "",
+    "commonMistakes": "Always clone transactions before storing them in a scoreboard queue or coverage collector.",
+    "followUps": [
+      "How does UVM do_copy() automate deep copying?",
+      "What happens when a == null?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 222
+  },
+  {
+    "id": "Q-SYS-13",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain interface, modport, and clocking block in SystemVerilog.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "An interface bundles related bus signals into one reusable handle. A modport declares signal directions (input/output) per component (DUT vs driver vs monitor). A clocking block specifies synchronous input/output skews to eliminate race conditions between testbench and DUT.",
+    "detailedExplanation": "Default clocking block skew is input #1step output #0: testbench samples DUT outputs just before the clock edge (Preponed region) and drives inputs cleanly after the edge.",
+    "codeSnippet": "interface bus_if(input logic clk);\n  logic valid, ready; logic [7:0] data;\n  clocking drv_cb @(posedge clk); output valid, data; input ready; endclocking\n  modport DRV (clocking drv_cb);\nendinterface",
+    "example": "",
+    "commonMistakes": "Directly solves the classic testbench race where both DUT and driver trigger on @(posedge clk).",
+    "followUps": [
+      "Why should monitors never drive signals through a clocking block output?",
+      "Can you pass an interface directly into a class?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 223
+  },
+  {
+    "id": "Q-SYS-14",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain polymorphism and virtual methods in SystemVerilog classes.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Marking a method virtual in a base class tells SystemVerilog to dispatch calls based on the runtime object type, not the compile-time base handle type. Without virtual, calling base_h.send() always invokes the base class method even if base_h holds a child object.",
+    "detailedExplanation": "Polymorphism powers the entire UVM framework \u2014 factory overrides, sequence execution, and custom transaction callbacks rely on virtual functions/tasks.",
+    "codeSnippet": "class base_pkt; virtual function void print(); $display(\"base\"); endfunction endclass\nclass err_pkt extends base_pkt; function void print(); $display(\"err\"); endfunction endclass\nbase_pkt p = err_pkt::new(); p.print(); // prints \"err\"!",
+    "example": "",
+    "commonMistakes": "Forgetting virtual on a pure virtual or overridable hook silently runs default stub behavior.",
+    "followUps": [
+      "What is an abstract (virtual class) in SystemVerilog?",
+      "Are SystemVerilog constructors (new) virtual?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 224
+  },
+  {
+    "id": "Q-SYS-15",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between soft constraints and hard constraints, and how does solve..before work?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Hard constraints must always be satisfied or randomize() fails (returns 0). soft constraints act as default preferences that are silently overridden by conflicting hard or inline with { ... } constraints. solve a before b; forces distribution ordering (not legality!) so a is chosen uniformly before solving b.",
+    "detailedExplanation": "Without solve en before data;, a constraint if (en == 0) data == 0; skews probability heavily toward en == 1 because en == 1 has far more valid (en, data) pairs!",
+    "codeSnippet": "constraint c_dist {\n  soft mode == NORMAL;\n  if (!en) data == 0;\n  solve en before data; // preserves 50/50 split on en\n}",
+    "example": "",
+    "commonMistakes": "Always check the return value of obj.randomize() \u2014 failing silently keeps old field values!",
+    "followUps": [
+      "Does solve a before b affect circular dependencies?",
+      "How do you disable one specific constraint block?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 225
+  },
+  {
+    "id": "Q-SYS-16",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What are covergroup, coverpoint, bins, and cross coverage in SystemVerilog?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Functional coverage measures *what scenarios your testbench actually exercised*. A covergroup holds coverpoint variables divided into bins (value ranges/transitions), and cross tracks Cartesian combinations of multiple coverpoints (e.g., all {burst_type x burst_size} pairs).",
+    "detailedExplanation": "Remember: 100% code coverage only proves every RTL line ran \u2014 NOT that every spec corner case or feature interaction occurred! illegal_bins flag forbidden states; ignore_bins exclude unreachable combos from dragging down metrics.",
+    "codeSnippet": "covergroup cg_axi @(posedge clk);\n  cp_op: coverpoint op { bins rd = {0}; bins wr = {1}; }\n  cp_sz: coverpoint sz { bins b[] = {1,2,4,8}; }\n  x_op_sz: cross cp_op, cp_sz;\nendgroup",
+    "example": "",
+    "commonMistakes": "Cross coverage explosion (32b x 32b) can blow up simulator memory if unbinned.",
+    "followUps": [
+      "What is transition bin coverage (0 => 1 => 0)?",
+      "Difference between code coverage and functional coverage?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 226
+  },
+  {
+    "id": "Q-SYS-17",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain static vs automatic lifetime in SystemVerilog functions and tasks.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "In a static task/function (default in modules), all local variables share one single memory slot across concurrent calls, causing re-entrant callers to overwrite each other. In an automatic routine (default inside classes), every invocation gets its own fresh stack frame.",
+    "detailedExplanation": "Always declare reusable module-level helper tasks task automatic when called from parallel fork..join threads or recursion.",
+    "codeSnippet": "task automatic wait_n(input int n);\n  repeat (n) @(posedge clk); // safe for concurrent threads!\nendtask",
+    "example": "",
+    "commonMistakes": "One missing automatic keyword in a shared bus-driver task causes mysterious interleaved address corruptions.",
+    "followUps": [
+      "What is the default lifetime inside a class vs module?",
+      "Can an automatic variable be declared static explicitly?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 227
+  },
+  {
+    "id": "Q-SYS-18",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Compare dynamic arrays, associative arrays, and queues in SystemVerilog.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Dynamic arrays (int d[]) resize contiguously via new[N] (fast iteration, expensive resize). Queues (int q[$]) support O(1) push_front/back & pop_front/back (ideal for scoreboards/FIFOs). Associative arrays (int mem[bit[31:0]]) allocate sparse entries on demand (ideal for modeling 4 GB memories).",
+    "detailedExplanation": "Modeling a 32-bit address space (4 GB) as a fixed array crashes the simulator instantly; an associative array uses RAM only for the addresses actually written!",
+    "codeSnippet": "bit [31:0] mem[bit [31:0]]; // sparse 4 GB RAM model\nint pkt_q[$];               // FIFO scoreboard queue\npkt_q.push_back(42);",
+    "example": "",
+    "commonMistakes": "Iterating over mem works with foreach or first()/next(), not integer indices 0..N.",
+    "followUps": [
+      "How do you bound a queue to max size 16 (int q[$:15])?",
+      "How do you check if a key exists in an associative array?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 228
+  },
+  {
+    "id": "Q-SYS-19",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between const and parameter (and localparam) in SystemVerilog?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "parameter and localparam are elaboration-time constants usable for port widths, generate conditions, and array bounds. const variables are initialized once at runtime (for instance inside a class constructor) and then become read-only.",
+    "detailedExplanation": "You cannot declare logic [MY_CONST-1:0] bus; using a const variable \u2014 only parameter/localparam work for static bit widths.",
+    "codeSnippet": "class cfg;\n  const int ID;\n  function new(int id); ID = id; endfunction // runtime const\nendclass",
+    "example": "",
+    "commonMistakes": "Attempting to assign a const instance variable outside new() produces a compile error.",
+    "followUps": [
+      "What is a global const vs an instance const?",
+      "Can localparam be overridden via #()?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 229
+  },
+  {
+    "id": "Q-SYS-20",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "Explain SVA sequence repetition operators: [*n], [=n], and [->n].",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "a[*3] = consecutive repetition (a true for 3 back-to-back cycles). a[->3] = goto non-consecutive repetition (ends on the exact cycle of the 3rd match). a[=3] = non-consecutive repetition (allows trailing cycles where a is 0 after the 3rd match).",
+    "detailedExplanation": "Confusing [->n] and [=n] is a classic DV interview trap: req |-> a[->2] ##1 done checks done right after the 2nd a, while a[=2] allows done several cycles later!",
+    "codeSnippet": "property p_ack_after_3;\n  @(posedge clk) disable iff (!rst_n)\n    start |-> (req[->3]) ##1 ack;\nendproperty",
+    "example": "",
+    "commonMistakes": "Always attach disable iff (!rst_n) to concurrent assertions so reset cycles don't trigger bogus failures.",
+    "followUps": [
+      "What does a[*1:3] mean?",
+      "How does ##[1:$] behave in simulation performance?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 230
+  },
+  {
+    "id": "Q-SYS-21",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What does bind do in SystemVerilog, and why is it indispensable for assertions?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "bind attaches an assertion/coverage module directly onto an existing RTL module (or specific instance) from an external file \u2014 without modifying a single line of the golden RTL source code.",
+    "detailedExplanation": "Inside the bound checker, you can even tap internal RTL signals (FSM states, FIFO pointers) while keeping verification collateral cleanly separated before tape-out.",
+    "codeSnippet": "bind fifo_ctrl fifo_sva u_sva (\n  .clk(clk), .rst_n(rst_n), .full(full), .empty(empty), .wr_en(wr_en)\n);",
+    "example": "",
+    "commonMistakes": "Synthesis scripts simply exclude the bind filelist so zero assertion hardware ever enters production gates.",
+    "followUps": [
+      "Can you bind a checker to a single module instance rather than all instances?",
+      "Why prefer bind over pasting assert inside RTL?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 231
+  },
+  {
+    "id": "Q-SYS-22",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between pre_randomize() / post_randomize() and constraints?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "pre_randomize() runs before the constraint solver (great for configuring modes, toggling rand_mode() / constraint_mode()). Constraints are solved declaratively. post_randomize() runs after solving (great for computing derived CRC/parity/ECC fields or printing debug info).",
+    "detailedExplanation": "pre_randomize() and post_randomize() are built-in automatic callbacks invoked sequentially around randomize() (never put declarative constraint syntax inside post_randomize()). If randomize() fails, post_randomize() is not called.",
+    "codeSnippet": "function void post_randomize();\n  crc = calc_crc8(payload); // deterministic derived field\nendfunction",
+    "example": "",
+    "commonMistakes": "Computing a complex CRC using solver constraints stalls performance dramatically; compute it in post_randomize() instead!",
+    "followUps": [
+      "What happens to post_randomize() if randomize() fails?",
+      "Can you pass arguments to post_randomize()?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 232
+  },
+  {
+    "id": "Q-SYS-23",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between bit/int (2-state) and logic/integer (4-state) in SystemVerilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "2-state types (bit, byte, int) hold only 0 and 1 (faster simulation, smaller memory, default 0). 4-state types (logic, integer, reg) also represent X (unknown) and Z (high-Z), default X.",
+    "detailedExplanation": "Never use bit for DUT control signals or reset checkers \u2014 an uninitialized X gets silently cast to 0, completely masking reset bugs!",
+    "codeSnippet": "bit   [7:0] fast_cnt;  // init 0, 2-state (TB loops/indexes)\nlogic [7:0] dut_bus;   // init X, 4-state (RTL & pin checks)",
+    "example": "",
+    "commonMistakes": "Use 4-state logic inside RTL and interfaces, and 2-state int/bit for loop counters and scoreboard math.",
+    "followUps": [
+      "What happens when you assign 1'bx to a bit?",
+      "Why is bit faster in large constrained-random regressions?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 233
+  },
+  {
+    "id": "Q-SYS-24",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "How does $rose, $fell, $stable, and $past work inside SystemVerilog Assertions?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "$rose(sig) is true when sig sampled 0\u21921 between previous and current clock edges. $fell(sig) detects 1\u21920. $stable(sig) checks unchanged value. $past(expr, N) returns expr's sampled value N clock cycles ago.",
+    "detailedExplanation": "All four sample in the Preponed region (right before the clock edge), eliminating race conditions with RTL flop updates.",
+    "codeSnippet": "// While stalled (!ready), valid & data must stay constant!\nassert property (@(posedge clk) disable iff (!rst_n)\n  (valid && !ready) |=> valid && $stable(data));",
+    "example": "",
+    "commonMistakes": "$past(sig) at cycle 1 before history exists returns the default reset/X value unless gated with disable iff or a valid flag.",
+    "followUps": [
+      "Can $past accept a gating expression?",
+      "What does $rose return for X -> 1?"
+    ],
+    "relatedLab": "/systemverilog/",
+    "num": 234
+  },
+  {
+    "id": "Q-SYS-25",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What is the difference between typedef / enum in SystemVerilog vs. localparam FSM states in Verilog?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "SystemVerilog typedef enum logic [1:0] {IDLE, RUN, DONE} state_t; gives strong type checking, catches illegal assignments at compile time, and automatically displays readable state names (RUN) inside waveform viewers instead of cryptic hex (2'b01).",
+    "detailedExplanation": "Always explicitly specify the underlying encoding width/type (logic [1:0]) or one-hot values so synthesis builds the exact state register width you intended.",
+    "codeSnippet": "typedef enum logic [1:0] {IDLE=2'd0, RUN=2'd1, DONE=2'd2} state_t;\nstate_t state, next_state;",
+    "example": "",
+    "commonMistakes": "Implicit enum defaults to 32-bit int! Forgetting logic [1:0] wastes flip-flops unless trimmed by synthesis.",
+    "followUps": [
+      "How do state.name(), state.first(), and state.next() work?",
+      "Can you assign a plain integer to an enum variable without casting?"
+    ],
+    "relatedLab": "/tools/fsm-lab/",
+    "num": 235
+  },
+  {
+    "id": "Q-SYS-26",
+    "category": "systemverilog",
+    "categoryName": "SystemVerilog",
+    "categoryBadge": "cat-sv",
+    "title": "What are DPI-C imports and exports in SystemVerilog?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "DPI-C (Direct Programming Interface) lets SystemVerilog call C/C++ functions (import \"DPI-C\") directly for golden reference models (AES, JPEG, neural-net layers, ISA simulators) and lets C code call back into SV (export \"DPI-C\") with minimal overhead.",
+    "detailedExplanation": "Unlike legacy PLI/VPI, DPI-C passes plain types cleanly with near-native function call speed, making co-simulation with C++ golden models practical across millions of cycles.",
+    "codeSnippet": "import \"DPI-C\" function int calc_golden_crc(input int data);\nint exp = calc_golden_crc(pkt_word);",
+    "example": "",
+    "commonMistakes": "Keep C side pure (pure / context qualifiers accurate) and beware 4-state X/Z conversion across the C boundary.",
+    "followUps": [
+      "Difference between import \"DPI-C\" pure and context?",
+      "When would you choose DPI-C over rewriting a model in SV?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 236
+  },
+  {
+    "id": "Q-UVM-06",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is the difference between uvm_component and uvm_object?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "uvm_component represents static testbench hierarchy (env, agent, driver, monitor, scoreboard) created during build_phase, living for the entire simulation, with phases and parent-child paths. uvm_object represents transient data/stimulus (transactions, sequences, config objects) created/destroyed dynamically at runtime with no phases.",
+    "detailedExplanation": "Because uvm_component registers into the static tree, its new(string name, uvm_component parent) requires a parent argument; uvm_object::new(string name) takes only name.",
+    "codeSnippet": "class my_txn extends uvm_sequence_item; // inherits uvm_object\n  `uvm_object_utils(my_txn)\n  function new(string name=\"my_txn\"); super.new(name); endfunction\nendclass",
+    "example": "",
+    "commonMistakes": "Never try to call build_phase inside a uvm_sequence \u2014 sequences extend uvm_object!",
+    "followUps": [
+      "Which class should uvm_reg extend?",
+      "Why can't you create a uvm_component inside run_phase?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 237
+  },
+  {
+    "id": "Q-UVM-07",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "In what order do build_phase, connect_phase, and cleanup phases execute in UVM?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "build_phase executes top-down (test \u2192 env \u2192 agent \u2192 driver/monitor) so parents can configure children before creation. connect_phase executes bottom-up (leaves \u2192 env \u2192 test) so child ports exist before connecting. run_phase runs in parallel across all components; final_phase executes top-down.",
+    "detailedExplanation": "Top-down build lets my_test place a config object in uvm_config_db before my_agent reads it inside its own build_phase!",
+    "codeSnippet": "// Parent configures first (top-down):\nuvm_config_db#(int)::set(this, \"env.agt*\", \"is_active\", UVM_PASSIVE);",
+    "example": "",
+    "commonMistakes": "A classic mistake is calling uvm_config_db::set() inside connect_phase \u2014 children already missed it in build_phase!",
+    "followUps": [
+      "Which cleanup phase runs bottom-up (extract_phase/report_phase)?",
+      "Can you pass simulation time in connect_phase?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 238
+  },
+  {
+    "id": "Q-UVM-08",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Explain uvm_config_db::set() and get() precedence and wildcard traps.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "uvm_config_db passes configuration parameters (like virtual interface handles or is_active flags) across hierarchy without hard-coding paths. During build_phase, higher components in the hierarchy (uvm_test) have higher precedence than lower ones (env); for equal depth, last write wins.",
+    "detailedExplanation": "Always check the boolean return value of uvm_config_db::get() and issue  uvm_fatal  on failure \u2014 otherwise a typo in the field string silently leaves your virtual interface null until a crash later in run_phase!",
+    "codeSnippet": "if (!uvm_config_db#(virtual bus_if)::get(this, \"\", \"vif\", vif))\n  `uvm_fatal(\"NOVIF\", \"Virtual interface not set!\")",
+    "example": "",
+    "commonMistakes": "Abusing global uvm_config_db for high-frequency runtime packets destroys simulation speed; use TLM ports instead!",
+    "followUps": [
+      "What is the difference between uvm_config_db and uvm_resource_db?",
+      "How does +uvm_set_config_int work from CLI?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 239
+  },
+  {
+    "id": "Q-UVM-09",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Walk through the exact uvm_sequence \u2194 uvm_sequencer \u2194 uvm_driver handshake.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Inside the driver loop: seq_item_port.get_next_item(req) pulls a transaction from the sequencer. Inside the sequence: start_item(req) requests arbitration, req.randomize() generates late-bound values, and finish_item(req) blocks until the driver drives pins and calls seq_item_port.item_done().",
+    "detailedExplanation": "Notice get_next_item(req) + item_done() allows late randomization (randomizing right when the bus is free) and optional response propagation via item_done(rsp)!",
+    "codeSnippet": "// Sequence:\nstart_item(req); assert(req.randomize()); finish_item(req);\n// Driver:\nforever begin\n  seq_item_port.get_next_item(req);\n  drive_pins(req);\n  seq_item_port.item_done();\nend",
+    "example": "",
+    "commonMistakes": "Forgetting item_done() hangs the entire simulation forever inside finish_item()!",
+    "followUps": [
+      "Difference between get_next_item() and get()?",
+      "How does uvm_do macro map onto these steps?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 240
+  },
+  {
+    "id": "Q-UVM-10",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Why should you use start_item() / finish_item() instead of  uvm_do  macros?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Explicit create + start_item + randomize + finish_item is clearer, easier to debug with breakpoints, avoids hidden macro allocations, supports late constraint tweaks cleanly, and compiles faster \u2014 making it preferred in modern production UVM codebases.",
+    "detailedExplanation": " uvm_do  hides object creation, arbitration, randomization, and error handling inside one opaque macro line, making failures harder to trace in logs.",
+    "codeSnippet": "my_txn tr = my_txn::type_id::create(\"tr\");\nstart_item(tr);\nif (!tr.randomize() with { addr < 32'h100; }) `uvm_fatal(\"RND\", \"Fail\")\nfinish_item(tr);",
+    "example": "",
+    "commonMistakes": "Keep  uvm_do  only if mandated by legacy team style; interviewers love engineers who explain the underlying calls.",
+    "followUps": [
+      "How do uvm_create + uvm_send compare?",
+      "Does create() run before or after start_item()?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 241
+  },
+  {
+    "id": "Q-UVM-11",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is a Virtual Sequence and a Virtual Sequencer in UVM?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A virtual sequence coordinates multiple protocol agents (e.g., AXI, APB, and PCIe) in a single ordered or parallel test scenario without binding directly to any pin transaction type. A virtual sequencer simply holds handles to each real agent sequencer (axi_seqr, apb_seqr).",
+    "detailedExplanation": "In modern UVM, you can even skip building a dedicated virtual sequencer by passing agent sequencer handles directly into the virtual sequence from uvm_test or env!",
+    "codeSnippet": "task body();\n  fork\n    axi_wr_seq.start(p_sequencer.axi_seqr);\n    apb_cfg_seq.start(p_sequencer.apb_seqr);\n  join\nendtask",
+    "example": "",
+    "commonMistakes": "Raise/drop objections inside the test, not inside every reusable child sequence, to avoid performance overhead and deadlocks.",
+    "followUps": [
+      "Difference between m_sequencer and p_sequencer?",
+      "When is uvm_declare_p_sequencer needed?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 242
+  },
+  {
+    "id": "Q-UVM-12",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Explain active vs passive UVM agents (UVM_ACTIVE vs UVM_PASSIVE).",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "An Active agent creates sequencer + driver + monitor to actively stimulate a bus interface. A Passive agent creates only the monitor (no driver/sequencer) to observe an internal interface or reused block output inside a full-chip SoC testbench.",
+    "detailedExplanation": "This single toggle (is_active) enables seamless horizontal/vertical reuse from block-level DV straight to SoC-level verification!",
+    "codeSnippet": "if (get_is_active() == UVM_ACTIVE) begin\n  drv  = my_driver::type_id::create(\"drv\", this);\n  seqr = my_sequencer::type_id::create(\"seqr\", this);\nend\nmon = my_monitor::type_id::create(\"mon\", this);",
+    "example": "",
+    "commonMistakes": "Always put protocol coverage collectors on the monitor, not the driver, so coverage still works in passive SoC mode!",
+    "followUps": [
+      "Where should protocol SVA assertions live?",
+      "Can two active agents drive the same interface?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 243
+  },
+  {
+    "id": "Q-UVM-13",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is the difference between uvm_analysis_port, uvm_analysis_export, and uvm_analysis_imp?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "uvm_analysis_port broadcasts transactions (1-to-many, non-blocking write()). uvm_analysis_imp is the terminal endpoint implementing the actual write() method (e.g., scoreboard or subscriber). uvm_analysis_export forwards connections upward/downward across hierarchy layers (e.g., out of an agent).",
+    "detailedExplanation": "If one scoreboard needs to listen to TWO monitors (e.g., input and output), use  uvm_analysis_imp_decl(_in)  and  _out  suffixes so both implement distinct write_in() and write_out() methods!",
+    "codeSnippet": "`uvm_analysis_imp_decl(_exp)\n`uvm_analysis_imp_decl(_act)\n// Inside scoreboard:\nuvm_analysis_imp_exp #(txn, my_sb) exp_imp;\nuvm_analysis_imp_act #(txn, my_sb) act_imp;",
+    "example": "",
+    "commonMistakes": "Connecting zero subscribers to an analysis_port is perfectly legal \u2014 it silently does nothing (unlike uvm_blocking_put_port).",
+    "followUps": [
+      "Why must write() never consume simulation time?",
+      "When do you insert a uvm_tlm_analysis_fifo?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 244
+  },
+  {
+    "id": "Q-UVM-14",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "How do you prevent a simulation hang when using raise_objection / drop_objection?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Every phase.raise_objection(this) MUST have a matching phase.drop_objection(this) even on error or timeout paths. Always set a global watchdog timeout (uvm_top.set_timeout(10ms)), use phase.phase_done.set_drain_time(this, 100ns) to capture trailing DUT responses, and raise objections at the test level.",
+    "detailedExplanation": "UVM supports +UVM_OBJECTION_TRACE on the command line to print every raise/drop timestamp when hunting down which component held a test open forever.",
+    "codeSnippet": "task run_phase(uvm_phase phase);\n  phase.raise_objection(this);\n  phase.phase_done.set_drain_time(this, 200ns);\n  seq.start(env.agt.seqr);\n  phase.drop_objection(this);\nendtask",
+    "example": "",
+    "commonMistakes": "Without set_drain_time, the test ends the exact picosecond the last stimulus pin toggles \u2014 missing the final packet exiting the pipeline!",
+    "followUps": [
+      "What happens if you drop an objection you never raised?",
+      "Why avoid raising objections inside driver loops?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 245
+  },
+  {
+    "id": "Q-UVM-15",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Explain UVM RAL (Register Abstraction Layer) \u2014 reg_model, adapter, and predictor.",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "UVM RAL builds an object-oriented software mirror of every DUT control/status register and bitfield. Tests call bus-agnostic reg.write(status, val) / reg.read(). The adapter translates uvm_reg_bus_op \u2194 protocol transactions (AXI/APB), and the predictor observes the monitor to update the mirror accurately (including side effects like W1C).",
+    "detailedExplanation": "RAL also ships built-in reset, bit-bash, and access-policy test sequences (uvm_reg_hw_reset_seq, uvm_reg_bit_bash_seq) that validate hundreds of registers automatically.",
+    "codeSnippet": "rm.CTRL_REG.EN.set(1);\nrm.CTRL_REG.update(status); // sends bus write via adapter!",
+    "example": "",
+    "commonMistakes": "Explicit prediction (driven by monitor) is strongly preferred over auto-predict because auto-predict misses external hardware updates and backdoor/multi-master writes.",
+    "followUps": [
+      "Difference between frontdoor and backdoor register access?",
+      "How does mirror(UVM_CHECK) catch RTL bugs?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 246
+  },
+  {
+    "id": "Q-UVM-16",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is the difference between set_type_override and set_inst_override in the UVM Factory?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "set_type_override replaces every instance of a registered class globally across the entire testbench. set_inst_override replaces only the specific instance(s) matching a hierarchical path string (e.g., \"env.agt_err.drv\").",
+    "detailedExplanation": "Instance overrides let you inject bad-CRC or error-driver behavior on ONE port while leaving all other agents healthy.",
+    "codeSnippet": "my_driver::type_id::set_inst_override(err_driver::get_type(), \"env.agt1.drv\");",
+    "example": "",
+    "commonMistakes": "Overrides fail silently if the class used new() instead of ::type_id::create()!",
+    "followUps": [
+      "What happens if both a type and instance override match?",
+      "How do you print active factory overrides (factory.print())?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 247
+  },
+  {
+    "id": "Q-UVM-17",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "How do you handle out-of-order transactions inside a UVM Scoreboard?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Simple in-order FIFOs break on AXI/PCIe out-of-order completions. Store expected transactions inside an associative array keyed by transaction ID/tag (or a queue per ID: txn exp_q[id_t][$]), and match incoming actual transactions by ID rather than arrival order.",
+    "detailedExplanation": "Always check in check_phase() that zero stale/unmatched transactions remain stranded inside exp_q \u2014 catching dropped packets silently lost in hardware!",
+    "codeSnippet": "txn exp_q[bit [3:0]][$];\nfunction void write_act(txn t);\n  if (exp_q[t.id].size() == 0) `uvm_error(\"SB\", \"Unexpected ID\")\n  else if (!t.compare(exp_q[t.id].pop_front())) `uvm_error(\"SB\", \"Data mismatch\")\nendfunction",
+    "example": "",
+    "commonMistakes": "Also handle timeout checking in run_phase so a permanently hung packet gets flagged even if traffic keeps flowing.",
+    "followUps": [
+      "What extra data structure helps detect duplicate IDs?",
+      "How does end_of_test draining interact with scoreboard checks?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 248
+  },
+  {
+    "id": "Q-UVM-18",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Explain uvm_event, uvm_barrier, and uvm_callbacks.",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "uvm_event broadcasts synchronization triggers with optional payload data across unrelated components. uvm_barrier blocks N parallel threads until all N arrive (wait_for()). uvm_callbacks inject custom hooks (error injection, logging, delays) at predefined points inside a VIP without editing or subclassing the VIP code.",
+    "detailedExplanation": "Commercial VIPs (Synopsys/Cadence) rely heavily on callbacks so verification teams can inject protocol faults safely across upgrades.",
+    "codeSnippet": "ev.trigger(pkt); // thread A\nev.wait_trigger_data(got); // thread B",
+    "example": "",
+    "commonMistakes": "Overusing callbacks obscures control flow; keep error injection clean and clearly documented.",
+    "followUps": [
+      "When prefer uvm_callbacks over factory override?",
+      "Does uvm_event work across separate agents?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 249
+  },
+  {
+    "id": "Q-UVM-19",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is the difference between pre_body(), body(), and post_body() \u2014 and when are pre_body/post_body skipped?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "When a sequence starts as a root sequence (seq.start(seqr) with call_pre_post = 1), UVM calls pre_start \u2192 pre_body \u2192 body \u2192 post_body \u2192 post_start. When invoked as a sub-sequence (e.g.,  uvm_do  or call_pre_post = 0), pre_body and post_body are skipped!",
+    "detailedExplanation": "Put resource cleanups or objections in uvm_test (never blindly assume post_body() always runs on child sequences!).",
+    "codeSnippet": "task body();\n  sub_seq.start(m_sequencer, this, -1, 0); // skips sub pre_body/post_body!\nendtask",
+    "example": "",
+    "commonMistakes": "Interviewers love asking why an objection raised inside pre_body broke when wrapped inside a parent sequence.",
+    "followUps": [
+      "Difference between pre_start and pre_body?",
+      "What is the starting_phase trap in UVM 1.2?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 250
+  },
+  {
+    "id": "Q-UVM-20",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "How do lock()/unlock() and grab()/ungrab() differ on a uvm_sequencer?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "Both grant one sequence exclusive access to the sequencer. lock() waits politely in the back of the normal arbitration queue. grab() jumps straight to the front of the queue (ahead of already queued sequences) \u2014 ideal for urgent interrupt service routines!",
+    "detailedExplanation": "Wait: neither lock() nor grab() interrupts a transaction already handed to the driver \u2014 it takes effect right at the next get_next_item() boundary.",
+    "codeSnippet": "grab(m_sequencer);\nsend_isr_clear();\nungrab(m_sequencer);",
+    "example": "",
+    "commonMistakes": "Two parallel sequences both calling grab() or forgetting ungrab() deadlock the sequencer completely!",
+    "followUps": [
+      "Which sequencer arbitration modes exist (UVM_SEQ_ARB_FIFO, WEIGHTED, RANDOM)?",
+      "How does is_relevant() interact with lock()?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 251
+  },
+  {
+    "id": "Q-UVM-21",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "Explain run_phase vs the 12 parallel UVM runtime sub-phases (reset, configure, main, shutdown).",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "UVM splits runtime into 12 ordered sub-phases (pre_reset \u2192 reset \u2192 post_reset \u2192 pre_configure \u2192 configure \u2192 post_configure \u2192 pre_main \u2192 main \u2192 post_main \u2192 pre_shutdown \u2192 shutdown \u2192 post_shutdown) running concurrently alongside run_phase.",
+    "detailedExplanation": "A phase finishes only when ALL objections across components drop. Mixing run_phase objections in one VIP and main_phase objections in another easily causes unexpected phase jumps or early resets.",
+    "codeSnippet": "task main_phase(uvm_phase phase);\n  phase.raise_objection(this);\n  traffic_seq.start(env.agt.seqr);\n  phase.drop_objection(this);\nendtask",
+    "example": "",
+    "commonMistakes": "Many teams standardize on run_phase only (plus virtual reset/config sequences) to keep reset-on-the-fly predictable.",
+    "followUps": [
+      "What happens if a jump back to reset_phase occurs mid-simulation?",
+      "Can run_phase end before shutdown_phase?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 252
+  },
+  {
+    "id": "Q-UVM-22",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "How do UVM verbosity levels and uvm_report_catcher help manage giant regression logs?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Verbosity controls print detail (UVM_NONE, LOW, MEDIUM, HIGH, FULL, DEBUG) tunable from CLI (+UVM_VERBOSITY=UVM_HIGH) or per component without recompiling. uvm_report_catcher intercepts messages dynamically to demote/promote/suppress expected errors (e.g., inside fault-injection tests).",
+    "detailedExplanation": "Using $display bypasses verbosity controls entirely \u2014 always use  uvm_info ,  uvm_warning ,  uvm_error , and  uvm_fatal !",
+    "codeSnippet": "`uvm_info(get_type_name(), $sformatf(\"Sent addr=0x%0h\", tr.addr), UVM_MEDIUM)",
+    "example": "",
+    "commonMistakes": "Demoting an expected CRC error via report_catcher verifies the DUT reports the error without falsely failing the regression.",
+    "followUps": [
+      "Difference between uvm_error and uvm_fatal?",
+      "How does +uvm_set_verbosity target one single agent?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 253
+  },
+  {
+    "id": "Q-UVM-23",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is the difference between do_copy / do_compare and field automation macros ( uvm_field_* )?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Field macros ( uvm_field_int ) auto-generate copy/compare/pack/print boilerplate quickly, while manual do_copy(), do_compare(), convert2string() require more lines but run significantly faster (less macro overhead), compile faster, and give exact debug control.",
+    "detailedExplanation": "For high-throughput packets sent millions of times per test, production teams prefer overriding do_copy/do_compare/convert2string directly.",
+    "codeSnippet": "function void do_copy(uvm_object rhs);\n  my_txn r; $cast(r, rhs); super.do_copy(rhs);\n  addr = r.addr; data = r.data;\nendfunction",
+    "example": "",
+    "commonMistakes": "Forgetting to call super.do_copy(rhs) silently drops inherited base-class fields!",
+    "followUps": [
+      "What does UVM_NOCOMPARE flag do inside field macros?",
+      "When is convert2string() preferred over do_print()?"
+    ],
+    "relatedLab": "/scratch-to-uvm-pro/",
+    "num": 254
+  },
+  {
+    "id": "Q-UVM-24",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What is a reference model (golden model) and how do you architect checking in a complex DSP/SoC?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A golden reference model computes the expected output independently from the specification (written in SV, Python, or C++ via DPI-C) given the same monitored input transactions. The scoreboard compares expected vs actual DUT outputs bit-accurately (or within defined floating-point tolerance).",
+    "detailedExplanation": "Never copy-paste RTL formulas into the scoreboard \u2014 if the RTL designer misunderstood the spec, both share the exact same bug and pass falsely!",
+    "codeSnippet": "// Monitor -> Predictor (golden model) -> Scoreboard\nin_mon.ap.connect(predictor.in_imp);\npredictor.exp_ap.connect(sb.exp_imp);\nout_mon.ap.connect(sb.act_imp);",
+    "example": "",
+    "commonMistakes": "Cycle-accurate checking catches latency bugs; transaction-level checking handles variable-latency pipelines smoothly.",
+    "followUps": [
+      "How do you handle reset-on-the-fly in a scoreboard?",
+      "What is an end-to-end check vs a protocol check?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 255
+  },
+  {
+    "id": "Q-UVM-25",
+    "category": "uvm",
+    "categoryName": "UVM & Verification",
+    "categoryBadge": "cat-uvm",
+    "title": "What are pipelined drivers and response queues in UVM for protocols like AXI or DDR?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "Non-pipelined drivers wait for the full response before calling item_done(), capping throughput to 1 outstanding transaction. Pipelined drivers call item_done() immediately after issuing the request (address phase), tracking outstanding items in parallel threads (fork..join_none) and returning responses later via seq_item_port.put(rsp) or item_done(rsp).",
+    "detailedExplanation": "Using req.set_id_info(rsp) maps each out-of-order response back to its exact originating sequence!",
+    "codeSnippet": "rsp = my_txn::type_id::create(\"rsp\");\nrsp.set_id_info(pending_req);\nrsp.rdata = bus_rdata;\nseq_item_port.put_response(rsp);",
+    "example": "",
+    "commonMistakes": "Sequences calling get_response() must drain every response they expect or the sequencer response FIFO overflows (response queue overflow error)!",
+    "followUps": [
+      "How do you resize the sequencer response queue?",
+      "When is response_handler callback useful?"
+    ],
+    "relatedLab": "/verification/",
+    "num": 256
+  },
+  {
+    "id": "Q-RTL-06",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you design an async-assert, sync-deassert Reset Synchronizer?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Feed the external active-LOW reset arst_n into the asynchronous clear pins of a 2-flip-flop chain whose first D input is tied to 1'b1. Reset asserts immediately (0 cycles, works without a clock), while deassertion shifts cleanly across 2 rising clock edges to avoid recovery/removal metastability.",
+    "detailedExplanation": "Releasing reset asynchronously lets different flip-flops exit reset on different clock edges \u2014 sending an FSM straight into an illegal state on 1 in 20 power-ups!",
+    "codeSnippet": "always_ff @(posedge clk or negedge arst_n) begin\n  if (!arst_n) begin r1 <= 1'b0; r2 <= 1'b0; end\n  else         begin r1 <= 1'b1; r2 <= r1;   end\nend\nassign sync_rst_n = r2;",
+    "example": "",
+    "commonMistakes": "Standard rule in almost every Qualcomm/NVIDIA/Apple RTL checklist: one reset synchronizer per clock domain.",
+    "followUps": [
+      "Why tie D of flop 1 to 1'b1 instead of driving arst_n directly into D?",
+      "Should downstream flops mark sync_rst_n as false path?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 257
+  },
+  {
+    "id": "Q-RTL-07",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is the difference between Pipelining and Retiming?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Pipelining adds brand-new flip-flop stages to break long combinational paths \u2014 raising Fmax and throughput at the cost of extra cycle latency and area. Retiming moves existing flip-flops forward or backward across combinational gates without changing cycle latency or external functionality.",
+    "detailedExplanation": "Synthesis tools perform retiming automatically (set_optimize_registers) to balance uneven stages (e.g., turning 14ns + 4ns into 9ns + 9ns!).",
+    "codeSnippet": "// Before retiming: stage1 = 14 ns, stage2 = 4 ns -> Fmax = 71 MHz\n// After moving flop left: stage1 = 9 ns, stage2 = 9 ns -> Fmax = 111 MHz",
+    "example": "",
+    "commonMistakes": "Retiming can change internal register names, complicating formal equivalence checks (LEC) and debug waveforms unless tracked carefully.",
+    "followUps": [
+      "How does pipelining affect single-cycle feedback loops?",
+      "Does retiming preserve initial reset states automatically?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 258
+  },
+  {
+    "id": "Q-RTL-08",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you design a Fixed-Priority Arbiter cleanly without loops?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "For lowest-bit-highest priority (req[0] wins), use the classic two's-complement bit trick: grant = req & (~req + 1'b1) (equivalently req & -req).",
+    "detailedExplanation": "Wait: ~req + 1 flips all bits below the lowest 1 and preserves the lowest 1, zeroing every higher 1! It synthesizes into a compact carry-chain/prefix tree with zero loops and works cleanly for parameterized widths.",
+    "codeSnippet": "assign grant = req & (~req + {{(N-1){1'b0}}, 1'b1});\n// Example: req = 4'b1010 -> ~req+1 = 4'b0110 -> grant = 4'b0010",
+    "example": "",
+    "commonMistakes": "Downside: low-priority requestors can starve indefinitely under heavy load \u2014 use round-robin when fairness is required.",
+    "followUps": [
+      "How do you extend this trick into a masked round-robin arbiter?",
+      "What happens when req == 0?"
+    ],
+    "relatedLab": "/tools/verilog-simulator/",
+    "num": 259
+  },
+  {
+    "id": "Q-RTL-09",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you build a Round-Robin Arbiter using two fixed-priority arbiters?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Keep a mask register masking out all requestors \u2264 the last granted index. Run a fixed-priority arbiter on req & mask (masked) AND a second one on unmasked req. Pick the masked grant if non-zero; otherwise wrap around to the unmasked grant \u2014 then update mask cleanly above the winner.",
+    "detailedExplanation": "This dual-arbiter mask architecture guarantees strict starvation-free fairness (worst-case wait = N-1 grants) with O(log N) prefix depth and single-cycle turnaround!",
+    "codeSnippet": "assign mask_req   = req & mask;\nassign gnt_masked = mask_req & (~mask_req + 1);\nassign gnt_raw    = req & (~req + 1);\nassign grant      = (|mask_req) ? gnt_masked : gnt_raw;",
+    "example": "",
+    "commonMistakes": "Reused inside network switch crossbars, DDR command schedulers, and multi-master AXI interconnects.",
+    "followUps": [
+      "How do you update mask using grant (~((grant << 1) - 1))?",
+      "What is weighted round-robin (WRR)?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 260
+  },
+  {
+    "id": "Q-RTL-10",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "Explain Gray Code conversion formulas (Binary\u2194Gray) in RTL.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Binary to Gray: gray = bin ^ (bin >> 1). Gray to Binary: each bit bin[i] = ^gray[N-1:i] (prefix XOR down from MSB).",
+    "detailedExplanation": "Because adjacent Gray values differ in exactly 1 bit, a multi-bit counter crossing clock domains can never capture a wildly wrong transitional code (e.g., 0111 \u2192 1000 corrupting into 1111 or 0000).",
+    "codeSnippet": "assign gray = bin ^ (bin >> 1);\n// Gray to binary:\nalways_comb begin\n  bin[N-1] = gray[N-1];\n  for (int i = N-2; i >= 0; i--) bin[i] = bin[i+1] ^ gray[i];\nend",
+    "example": "",
+    "commonMistakes": "Must be registered before crossing the clock domain \u2014 never send raw combinational bin ^ (bin >> 1) into a 2-FF sync!",
+    "followUps": [
+      "Why does Gray code require FIFO depth to be a power of 2?",
+      "How do you detect FULL in Gray code pointers?"
+    ],
+    "relatedLab": "/videos/cdc/",
+    "num": 261
+  },
+  {
+    "id": "Q-RTL-11",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you design a Synchronous FIFO and generate full, empty, and count cleanly?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Use an (ADDR_W+1)-bit write pointer and read pointer (one extra MSB wrap bit). empty when wr_ptr == rd_ptr. full when wr_ptr[ADDR_W] != rd_ptr[ADDR_W] and lower address bits match (wr_ptr[ADDR_W-1:0] == rd_ptr[ADDR_W-1:0]). Occupancy count = wr_ptr - rd_ptr.",
+    "detailedExplanation": "The extra MSB disambiguates full from empty without wasting a memory slot, unlike sacrificing one entry!",
+    "codeSnippet": "assign empty = (wr_ptr == rd_ptr);\nassign full  = (wr_ptr[AW] != rd_ptr[AW]) && (wr_ptr[AW-1:0] == rd_ptr[AW-1:0]);\nassign count = wr_ptr - rd_ptr;",
+    "example": "",
+    "commonMistakes": "Guard write-when-full and read-when-empty internally, AND allow simultaneous read+write when full if required by spec (often disallowed for timing simplicity).",
+    "followUps": [
+      "Why use registered almost_full / almost_empty for upstream flow control?",
+      "Compare FWFT vs standard-read FIFO timing."
+    ],
+    "relatedLab": "/topics/fifo-depth-calculation/",
+    "num": 262
+  },
+  {
+    "id": "Q-RTL-12",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is First-Word Fall-Through (FWFT) FIFO mode vs standard FIFO mode?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "In a standard FIFO, asserting rd_en produces valid rd_data 1 cycle later (synchronous RAM read latency). In FWFT (Show-Ahead) mode, the head word is already sitting at rd_data whenever !empty \u2014 asserting rd_en acts as a pop / acknowledge moving to the next entry.",
+    "detailedExplanation": "FWFT maps naturally onto AXI-Stream / Valid-Ready interfaces (valid = !empty, rd_en = valid && ready) with zero extra bubble cycles.",
+    "codeSnippet": "assign m_valid = !fifo_empty;\nassign m_data  = fifo_dout;\nassign rd_pop  = m_valid && m_ready;",
+    "example": "",
+    "commonMistakes": "Converting a synchronous BRAM FIFO to FWFT adds a tiny 1- or 2-entry prefetch output register (like a skid buffer).",
+    "followUps": [
+      "How does FWFT affect latency when transitioning from empty?",
+      "Can BRAM implement FWFT directly with 0-cycle read?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 263
+  },
+  {
+    "id": "Q-RTL-13",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is Resource Sharing vs Logic Duplication in RTL optimization?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Resource sharing merges mutually exclusive expensive blocks (e.g., two adders/multipliers in different if/else branches) into one shared block + MUX to save silicon area. Logic duplication deliberately copies a high-fanout register or gate to cut wire delay and boost Fmax.",
+    "detailedExplanation": "Rule of thumb: share when area/power constrained (non-critical paths); duplicate when timing-critical (high-fanout control nets spanning opposite die corners).",
+    "codeSnippet": "// Shareable mutually exclusive adders:\nassign y = sel ? (a + b) : (c + d);\n// vs keeping critical path short by duplicating operands pre-mux",
+    "example": "",
+    "commonMistakes": "Adding a wide MUX in front of a critical-path ALU can actually hurt both timing and power if the MUX isn't fast enough!",
+    "followUps": [
+      "How does register duplication help physical placement closure?",
+      "When does synthesis auto-replicate high-fanout flops?"
+    ],
+    "relatedLab": "/synthesis/",
+    "num": 264
+  },
+  {
+    "id": "Q-RTL-14",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is Clock Gating (ICG) and why must you never gate a clock with a plain AND gate?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Clock gating saves dynamic power (\u03b1CV\u00b2f) by stopping the clock to idle flip-flops. Never use clk & en directly \u2014 glitches on en while clk is high chop the clock pulse, causing spurious clocking. Always use an Integrated Clock Gating (ICG) cell containing a negative-edge/low-level latch followed by an AND gate.",
+    "detailedExplanation": "Most synthesis tools infer ICG cells automatically when you code if (en) q <= d; cleanly \u2014 avoiding manual clock logic in RTL!",
+    "codeSnippet": "// Preferred RTL (tool inserts latch-based ICG cleanly):\nalways_ff @(posedge clk)\n  if (en) q <= d;",
+    "example": "",
+    "commonMistakes": "Remember DFT scan mode: ICG cells need a test_en OR bypass pin so ATPG scan clocks still reach every flop during manufacturing test.",
+    "followUps": [
+      "Why does a LOW-transparent latch block glitches while CLK=1?",
+      "What is fine-grained vs coarse-grained clock gating?"
+    ],
+    "relatedLab": "/low-power/",
+    "num": 265
+  },
+  {
+    "id": "Q-RTL-15",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you handle high-fanout nets (like reset, stall, or valid) in RTL design?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "High-fanout nets drive hundreds/thousands of loads, blowing up capacitance, wire delay, and transition time. Fix them by registering/pipelining local copies (reset tree, stall fanout tree), duplicating registers per cluster, or marking synthesis max-fanout budgets.",
+    "detailedExplanation": "Pipeline stall signals in CPUs often become the #1 critical path! Using localized skid buffers or credit counters breaks global combinational stall chains cleanly.",
+    "codeSnippet": "// Replicate control flop manually if needed:\n(* max_fanout = 32 *) logic stall_q; // synthesis hint",
+    "example": "",
+    "commonMistakes": "Adding buffers fixes transition slews during PD, but only architectural pipelining/skid buffers remove the inherent round-trip delay.",
+    "followUps": [
+      "Why is ready backpressure harder to pipeline than valid?",
+      "What is a credit-based flow control loop?"
+    ],
+    "relatedLab": "/physical-design/",
+    "num": 266
+  },
+  {
+    "id": "Q-RTL-16",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "Explain One-Hot vs Binary vs Gray FSM state encoding.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Binary uses \u2308log2(N)\u2309 flip-flops (minimum area, heavier next-state decode). One-Hot uses N flip-flops with 1 bit set per state (ultra-fast decode & great for flip-flop-rich FPGAs!). Gray changes only 1 bit per transition (low switching power and glitch resistance).",
+    "detailedExplanation": "ASICs with large FSMs often prefer Binary or Gray to save flip-flops/power; FPGAs almost always default to One-Hot because every LUT already comes paired with a flip-flop.",
+    "codeSnippet": "// 4 states:\n// Binary:  00, 01, 10, 11 (2 flops)\n// Gray:    00, 01, 11, 10 (2 flops)\n// One-Hot: 0001, 0010, 0100, 1000 (4 flops)",
+    "example": "",
+    "commonMistakes": "One-Hot FSMs have many unreachable multi-bit states (0011, 1100) \u2014 define safe recovery (default:) or safety TMR in automotive/space chips!",
+    "followUps": [
+      "Which encoding is safest against single-event upsets?",
+      "Why does One-Hot shorten combinational output decode?"
+    ],
+    "relatedLab": "/tools/fsm-lab/",
+    "num": 267
+  },
+  {
+    "id": "Q-RTL-17",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is Credit-Based Flow Control, and why does it beat ready/valid across long wires?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "Over long die-crossing wires (multiple cycles of flight time), a ready drop arrives too late to stop bytes already in flight. With credit-based flow control, the receiver grants buffer credits up front; the sender decrements a credit per word sent and receives credit-return pulses asynchronously \u2014 keeping the link 100% utilized without overflowing.",
+    "detailedExplanation": "If round-trip latency is RTT cycles, sizing the receiver buffer to \u2265 RTT keeps the link running at full 1-word/cycle throughput!",
+    "codeSnippet": "assign can_send = (credits > 0);\n// On send:   credits <= credits - 1 + credit_ret;\n// On credit: credits <= credits + credit_ret;",
+    "example": "",
+    "commonMistakes": "Used inside PCIe Transaction Layer, NoC routers, HBM/DDR controllers, and UCIe chiplet links.",
+    "followUps": [
+      "What happens if a credit-return pulse is dropped?",
+      "Compare credit-based vs skid-buffer backpressure."
+    ],
+    "relatedLab": "/protocols/ucie/",
+    "num": 268
+  },
+  {
+    "id": "Q-RTL-18",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you design a Trailing-Zero Counter (TZC) or Leading-One Detector (LOD) in RTL?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A hierarchical tree / binary-search structure finds the leading 1 (or trailing 0) in O(log N) gate levels instead of a serial N-deep priority chain \u2014 critical for floating-point normalization and arbiters.",
+    "detailedExplanation": "For example, on a 32-bit word: test upper 16 bits (|x[31:16]). If non-zero, set MSB of index = 1 and recurse on upper 16; else pick lower 16!",
+    "codeSnippet": "// 4-bit Leading-One index (1-bit per level):\nalways_comb begin\n  if      (x[3]) idx = 2'd3;\n  else if (x[2]) idx = 2'd2;\n  else if (x[1]) idx = 2'd1;\n  else           idx = 2'd0;\nend",
+    "example": "",
+    "commonMistakes": "FP32/FP16 adders depend on LZD/LOD speed right on the critical normalization timing path.",
+    "followUps": [
+      "Why add a valid = |x output alongside idx?",
+      "How does x & -x help Trailing-Zero detection?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 269
+  },
+  {
+    "id": "Q-RTL-19",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "Explain LFSR (Linear Feedback Shift Register) \u2014 Fibonacci vs Galois topology.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "An N-bit LFSR with a maximal-length primitive polynomial XOR taps cycles through all 2^N \u2212 1 non-zero pseudo-random states. Fibonacci LFSR puts XOR gates in the feedback path returning to bit 0; Galois LFSR places XOR gates between shift stages, limiting critical path delay to 1 single XOR gate regardless of width!",
+    "detailedExplanation": "Used everywhere in VLSI: DFT LBIST pattern generation, CRC engines, scramblers (PCIe/USB/SATA), and lightweight pseudo-random testbenches.",
+    "codeSnippet": "// 8-bit Galois LFSR (x^8 + x^6 + x^5 + x^4 + 1)\nalways_ff @(posedge clk or negedge rst_n)\n  if (!rst_n) lfsr <= 8'hFF; // NEVER seed 0!\n  else        lfsr <= {lfsr[6:0], 1'b0} ^ (lfsr[7] ? 8'h71 : 8'h00);",
+    "example": "",
+    "commonMistakes": "Seeding an XOR LFSR with all zeros locks it at 0 forever!",
+    "followUps": [
+      "How do you reach all 2^N states including 0?",
+      "Why is Galois preferred for high-speed scrambling?"
+    ],
+    "relatedLab": "/dft/",
+    "num": 270
+  },
+  {
+    "id": "Q-RTL-20",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is a Double Buffer (Ping-Pong Buffer) and when do you use it over a FIFO?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "A ping-pong buffer holds two complete frame/tile banks (A & B). While the producer (e.g., DMA/camera) fills Bank A, the consumer (ISP/NPU/display) reads the previous completed frame from Bank B \u2014 swapping atomically on frame end.",
+    "detailedExplanation": "Unlike a streaming FIFO, a ping-pong buffer allows random-access reads (like 2D convolution windows or matrix tiles) inside the active bank while hiding 100% of external DRAM refill latency!",
+    "codeSnippet": "always_ff @(posedge clk)\n  if (swap_req) bank_sel <= ~bank_sel;\n// Producer writes banks[bank_sel], Consumer reads banks[~bank_sel]",
+    "example": "",
+    "commonMistakes": "Forgetting synchronization on swap_req causes tearing (consumer reading half-new, half-old frame).",
+    "followUps": [
+      "Compare ping-pong buffer area vs streaming FIFO depth.",
+      "How does triple buffering prevent stalling on uneven frame times?"
+    ],
+    "relatedLab": "/ai-chip-design/",
+    "num": 271
+  },
+  {
+    "id": "Q-RTL-21",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you implement single-cycle Popcount (count of 1s) in RTL?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Use a Wallace / CSA adder tree (sum = (a0+a1) + (a2+a3)...) in O(log N) depth \u2014 or for small slices (e.g., 6-bit), let synthesis pack it straight into a few LUT6s. Avoid sequential shift-and-count unless area-critical and multi-cycle latency is acceptable.",
+    "detailedExplanation": "Popcount appears in Hamming distance calculation, ECC decoders, neural-network BNN layers, and valid-lane packet accounting.",
+    "codeSnippet": "always_comb begin\n  cnt = '0;\n  for (int i = 0; i < N; i++) cnt = cnt + x[i];\nend // synth builds balanced adder tree!",
+    "example": "",
+    "commonMistakes": "Make sure cnt is ($clog2(N+1)) bits wide \u2014 for N=8, cnt needs 4 bits (0..8), NOT 3 bits!",
+    "followUps": [
+      "How many bits does popcount of 16 bits need?",
+      "How does Carry-Save Addition (CSA) shrink the adder tree?"
+    ],
+    "relatedLab": "/problems/",
+    "num": 272
+  },
+  {
+    "id": "Q-RTL-22",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is Clock Skew Borrowing vs Time Borrowing across latches?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "Useful Skew adjusts clock arrival times deliberately (T_capture slightly delayed relative to T_launch) to lend extra timing slack to a slow path from an adjacent fast path. Time borrowing lets a slow combinational path pass straight through a transparent level-sensitive latch into the next stage without stalling, up to the latch close edge.",
+    "detailedExplanation": "High-frequency CPUs use latch-based pipelines and useful skew extensively because they tolerate clock jitter and stage imbalance much better than rigid edge-triggered flops.",
+    "codeSnippet": "// Positive skew on capture gives setup slack:\n// Slack_setup = T_clk + (t_cap - t_launch) - t_comb - t_su",
+    "example": "",
+    "commonMistakes": "Borrowing too much slack shrinks hold margin on the same boundary \u2014 always re-verify hold across all PVT corners!",
+    "followUps": [
+      "When does useful skew hurt the NEXT stage?",
+      "How do tools constrain time borrowing in SDC?"
+    ],
+    "relatedLab": "/sta/",
+    "num": 273
+  },
+  {
+    "id": "Q-RTL-23",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "How do you serialize/deserialize (SerDes / Gearbox) data across mismatched bus widths (e.g., 32b \u2194 10b)?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Build a barrel-shifter + accumulator register (gearbox) holding up to (W_in + W_out - 1) bits. Append incoming chunks at the current write occupancy pointer, emit output chunks when occupancy \u2265 W_out, and shift out consumed bits while decrementing occupancy.",
+    "detailedExplanation": "Non-power-of-2 ratios (like PCIe 64b \u2194 128b/130b or Ethernet 64b/66b gearboxes) require tracking fractional residual bits every cycle \u2014 occasionally stalling one cycle to absorb accumulated header overhead.",
+    "codeSnippet": "// Generic gearbox idea: keep bit_cnt, shift_buf\n// push: shift_buf |= (din << bit_cnt); bit_cnt += W_in;\n// pop:  dout = shift_buf[W_out-1:0]; shift_buf >>= W_out; bit_cnt -= W_out;",
+    "example": "",
+    "commonMistakes": "Off-by-one errors when pushing AND popping on the same clock cycle corrupt stream alignment silently.",
+    "followUps": [
+      "How is 64b/66b gearbox slip handled during lane lock?",
+      "Contrast width converter with async CDC FIFO."
+    ],
+    "relatedLab": "/protocols/",
+    "num": 274
+  },
+  {
+    "id": "Q-RTL-24",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "Why should you register module outputs (registered-output design style)?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Registering every block output guarantees clean clk-to-Q launch timing at the block boundary, prevents unknown combinational delays from chaining across multiple IP blocks, makes Hierarchical Timing Budgeting (SDC) effortless, and eliminates output glitches.",
+    "detailedExplanation": "Trade-off: adds up to 1 cycle of latency and flip-flop area, but slashes timing closure iterations across huge multi-team SoCs!",
+    "codeSnippet": "// Clean block boundary:\nalways_ff @(posedge clk) out_data <= comb_next;",
+    "example": "",
+    "commonMistakes": "Combine registered outputs with a Skid Buffer whenever backpressure (ready) cannot afford an extra bubble cycle.",
+    "followUps": [
+      "What exception applies on combinational ready handshakes?",
+      "How does registered output simplify set_output_delay?"
+    ],
+    "relatedLab": "/sta/",
+    "num": 275
+  },
+  {
+    "id": "Q-RTL-25",
+    "category": "rtl-design",
+    "categoryName": "RTL Design & Architecture",
+    "categoryBadge": "cat-rtl",
+    "title": "What is Hardware Watchdog Timer architecture and why is it mandatory in safety/embedded SoCs?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "A watchdog timer is an independent down-counter (ideally clocked by a separate low-speed RC oscillator) that software must periodically reload ('kick'/'pet'). If firmware hangs, crashes, or hits an infinite loop and stops kicking, the counter underflows and fires a hard system reset (or NMI).",
+    "detailedExplanation": "Safety-critical automotive (ISO 26262) chips use windowed watchdogs that also reset if kicked too early (catching runaway loops that accidentally kick every cycle!).",
+    "codeSnippet": "always_ff @(posedge wdt_clk or negedge por_n) begin\n  if (!por_n)      cnt <= RELOAD;\n  else if (kick)   cnt <= RELOAD;\n  else if (cnt==0) wdt_rst <= 1'b1;\n  else             cnt <= cnt - 1'b1;\nend",
+    "example": "",
+    "commonMistakes": "Clocking the watchdog from the same PLL as the CPU fails silently if that PLL dies!",
+    "followUps": [
+      "What is a two-stage watchdog (interrupt then reset)?",
+      "How do you prevent rogue firmware from disabling the watchdog?"
+    ],
+    "relatedLab": "/topics/at89c2051-mini-8051/",
+    "num": 276
+  },
+  {
+    "id": "Q-PRO-01",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Name the 5 independent channels of AXI4 and why separating Read/Write helps bandwidth.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "AXI4 has 5 unidirectional channels: AW (Write Address), W (Write Data), B (Write Response), AR (Read Address), and R (Read Data). Because Read and Write are completely decoupled, a master can sustain simultaneous full-duplex read AND write bursts every cycle!",
+    "detailedExplanation": "Each channel uses its own independent VALID/READY handshake, allowing address phases to run ahead of data phases (multiple outstanding transactions).",
+    "codeSnippet": "// Write: AW -> W (burst, WLAST on last beat) -> B\n// Read:  AR -> R (burst, RLAST on last beat)",
+    "example": "",
+    "commonMistakes": "Note that B (Write Response) is sent once per burst, whereas RRESP accompanies every read beat.",
+    "followUps": [
+      "Why did AXI4 remove WID (present in AXI3)?",
+      "Difference between OKAY, EXOKAY, SLVERR, and DECERR?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 277
+  },
+  {
+    "id": "Q-PRO-02",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Compare AXI4, AXI4-Lite, and AXI4-Stream \u2014 when do you use each?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "AXI4 (Full): Memory-mapped bursts up to 256 beats, IDs, QoS, out-of-order (DDR/DMA/CPU). AXI4-Lite: Single-beat memory-mapped transfers only, no bursts/IDs (control/status registers). AXI4-Stream: No addresses at all \u2014 unidirectional point-to-point streaming (TDATA, TVALID, TREADY, TLAST) for video, DSP, and packet pipelines.",
+    "detailedExplanation": "Picking Full AXI4 for a simple 32-bit CSR register wastes huge crossbar area; picking AXI4-Lite for DMA throttles throughput drastically.",
+    "codeSnippet": "// AXI4-Stream minimal ports:\ninput  logic        aclk, aresetn, tvalid, tlast;\noutput logic        tready;\ninput  logic [63:0] tdata;",
+    "example": "",
+    "commonMistakes": "Remember AXI4-Lite requires strict no-burst single-word transfers even when wired into a Full AXI interconnect via a bridge.",
+    "followUps": [
+      "What does TKEEP vs TSTRB indicate in AXI-Stream?",
+      "How do you bridge AXI4-Stream to memory (AXI DMA)?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 278
+  },
+  {
+    "id": "Q-PRO-03",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain the AXI4 VALID/READY dependency rules that prevent deadlock.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "1) A transmitter must NOT wait for READY before asserting VALID. 2) Once VALID is asserted, it (and payload) must stay stable until the handshake (VALID && READY) occurs. 3) A receiver may wait for VALID before asserting READY, or hold READY high by default.",
+    "detailedExplanation": "For AXI writes specifically, the slave must NOT wait for AWVALID before accepting WVALID (and vice versa), because a master may legally send W before AW! BVALID must wait until BOTH AW AND final WLAST handshake complete.",
+    "codeSnippet": "// Legal slave write response condition:\n// Wait for BOTH AW handshake and WLAST handshake before asserting BVALID",
+    "example": "",
+    "commonMistakes": "Circular wait (Master: wait READY -> assert VALID, Slave: wait VALID -> assert READY) permanently freezes the entire SoC!",
+    "followUps": [
+      "Can WDATA arrive BEFORE AWADDR on AXI4?",
+      "Can BVALID assert before WLAST?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 279
+  },
+  {
+    "id": "Q-PRO-04",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain FIXED, INCR, and WRAP burst types in AXI4 (plus 4 KB boundary rule).",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "FIXED (00): Every beat hits the exact same address (FIFO port). INCR (01): Address increments by 2^AxSIZE bytes each beat (normal RAM/DMA). WRAP (10): Increments and wraps modulo (Burst_Len * Bytes_per_beat) \u2014 used for CPU cache-line critical-word-first fills! Rule: no burst may ever cross a 4 KB address boundary.",
+    "detailedExplanation": "Why 4 KB? 4 KB is the minimum OS page / slave decode aperture, preventing a single burst from accidentally straddling two different memory-mapped slaves or access permissions.",
+    "codeSnippet": "// INCR length: AxLEN = beats - 1 (0..255 => 1..256 beats)\n// WRAP allowed lengths ONLY: 2, 4, 8, or 16 beats!",
+    "example": "",
+    "commonMistakes": "Submitting a 64-byte burst starting at 0x0FE0 violates the 4 KB boundary (0x1000) \u2014 split it into two bursts at the DMA!",
+    "followUps": [
+      "Why must WRAP start address be aligned to transfer size?",
+      "What is the max INCR burst length in AXI3 (16) vs AXI4 (256)?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 280
+  },
+  {
+    "id": "Q-PRO-05",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What does WSTRB do in AXI4, and how does unaligned / narrow transfer work?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "WSTRB has 1 bit per byte lane of WDATA (WDATA_WIDTH / 8). Setting WSTRB[k]=1 writes byte lane k; 0 masks that byte untouched \u2014 enabling byte writes, sparse writes, and unaligned burst starts without a read-modify-write cycle.",
+    "detailedExplanation": "On a 64-bit (8-byte) bus, writing a 16-bit halfword to address 0x02 places the data in bytes [3:2] (WDATA[31:16]) with WSTRB = 8'b0000_1100.",
+    "codeSnippet": "// 32-bit bus writing single byte at addr 0x1003:\nwaddr = 32'h1003; wdata = 32'hAB_00_00_00; wstrb = 4'b1000;",
+    "example": "",
+    "commonMistakes": "Remember: all-zero WSTRB is completely legal in AXI4 (no-op write beat), and slaves must still accept it and reply BVALID!",
+    "followUps": [
+      "How does AWSIZE differ from WSTRB?",
+      "Does R channel have RSTRB?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 281
+  },
+  {
+    "id": "Q-PRO-06",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "How do AXI Transaction IDs (AxID) enable out-of-order completion while preserving ordering?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Transactions with different IDs (ARID=1 vs ARID=2) may return data or responses in any order (so a fast SRAM read bypasses a slow DDR read!). Transactions sharing the same ID MUST complete strictly in issue order.",
+    "detailedExplanation": "Interconnects append unique master-port bits to AxID on the way in, routing responses back to the exact requesting master on the way out.",
+    "codeSnippet": "// ARID=1 (slow DDR) issued first, ARID=2 (fast SRAM) issued second:\n// Legal: R data for ID=2 completes completely BEFORE ID=1!",
+    "example": "",
+    "commonMistakes": "Note: Read interleaving (mixing beats of ID=1 and ID=2 inside one burst) is allowed in AXI3/4, though AXI4 dropped write data interleaving!",
+    "followUps": [
+      "What happens if a master issues two reads to the SAME address with DIFFERENT IDs?",
+      "How does an AXI bridge handle ID width expansion?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 282
+  },
+  {
+    "id": "Q-PRO-07",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain AXI Exclusive Access (AxLOCK = 1) and how it implements atomic locks.",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "A master issues an exclusive read (ARLOCK=1, replies EXOKAY if supported). Later it issues an exclusive write (AWLOCK=1) to the same address. If no other master modified that address in between, the write commits and replies EXOKAY; otherwise the write is discarded and replies OKAY (signaling retry!).",
+    "detailedExplanation": "This hardware monitor underpins ARM LDREX/STREX and RISC-V LR/SC spinlocks without globally stalling the memory bus.",
+    "codeSnippet": "// Lock loop: EX-Read -> check free -> EX-Write\n// BRESP==EXOKAY means lock acquired; BRESP==OKAY means retry!",
+    "example": "",
+    "commonMistakes": "Slaves that don't support exclusive monitoring reply OKAY (not EXOKAY) on the read \u2014 masters must NOT retry infinitely!",
+    "followUps": [
+      "What granularity must an exclusive access monitor track?",
+      "How does AMBA AxCACHE interact with exclusive monitors?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 283
+  },
+  {
+    "id": "Q-PRO-08",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Walk through the APB (Advanced Peripheral Bus) state machine (IDLE \u2192 SETUP \u2192 ACCESS).",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "APB is a low-power, non-pipelined peripheral bus with 3 states: IDLE (no transfer), SETUP (1 cycle: PSEL=1, PENABLE=0, address/control driven), and ACCESS (PSEL=1, PENABLE=1, waits until slave raises PREADY=1). Back-to-back transfers jump directly ACCESS \u2192 SETUP.",
+    "detailedExplanation": "Because APB has zero pipelining, zero bursts, and simple address decoding, every low-speed UART, SPI, I2C, GPIO, and timer register bank sits behind an AXI-to-APB bridge.",
+    "codeSnippet": "// Minimum transfer time: 2 clock cycles (SETUP + ACCESS with PREADY=1)\n// Back-to-back: 2 cycles per word (no IDLE gap)",
+    "example": "",
+    "commonMistakes": "Driving PENABLE=1 during the first cycle (SETUP) violates the APB protocol immediately!",
+    "followUps": [
+      "What new signals did APB4 add (PSTRB, PPROT)?",
+      "How does PSLVERR behave when PREADY=0?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 284
+  },
+  {
+    "id": "Q-PRO-09",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Compare AHB, APB, and AXI in AMBA architecture.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "APB: simplest, low-power, non-pipelined, 2-cycle min (slow peripherals/CSRs). AHB (Lite): single-channel pipelined shared bus (address overlapped with previous data phase, HREADY stalls), good for Cortex-M cores. AXI4: 5 independent channels, out-of-order, multiple outstanding bursts (high-bandwidth SoC/DDR/GPU).",
+    "detailedExplanation": "A classic Cortex-M SoC puts Flash/SRAM/DMA on AHB and UART/Timer/GPIO behind an AHB-to-APB bridge; a Cortex-A SoC uses AXI/CHI backbone with APB peripheral islands.",
+    "codeSnippet": "// Pipelined AHB: Cycle 1 Addr(A), Cycle 2 Data(A)+Addr(B), Cycle 3 Data(B)",
+    "example": "",
+    "commonMistakes": "AHB shares one data bus direction at a time (half-duplex), whereas AXI runs Read & Write simultaneously (full-duplex)!",
+    "followUps": [
+      "How does HREADYOUT differ from HREADY on AHB?",
+      "What is an AHB ERROR 2-cycle response?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 285
+  },
+  {
+    "id": "Q-PRO-10",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain SPI Modes 0, 1, 2, and 3 (CPOL and CPHA).",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "CPOL sets idle clock polarity (0 = idle LOW, 1 = idle HIGH). CPHA sets sampling edge (0 = sample on 1st/leading edge, 1 = sample on 2nd/trailing edge). Mode 0 (0,0) and Mode 3 (1,1) are the most common \u2014 both sample on the rising edge!",
+    "detailedExplanation": "Data is always launched on the opposite edge to sampling, giving a full half-clock period of setup and hold margin \u2014 which is why SPI runs reliably at 50\u2013100 MHz.",
+    "codeSnippet": "// Mode 0 (CPOL=0, CPHA=0): idle LOW, sample RISING, shift FALLING\n// Mode 3 (CPOL=1, CPHA=1): idle HIGH, sample RISING, shift FALLING",
+    "example": "",
+    "commonMistakes": "SPI has NO built-in ACK, framing check, or standard max speed \u2014 CS# polarity and Mode mismatch between MCU and flash chip cause off-by-1-bit garbage reads!",
+    "followUps": [
+      "How does QSPI / Octal-SPI multiply bandwidth?",
+      "Difference between daisy-chain and independent CS#?"
+    ],
+    "relatedLab": "/serial-protocols/",
+    "num": 286
+  },
+  {
+    "id": "Q-PRO-11",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Why does I\u00b2C use open-drain pins with pull-up resistors? Explain START, STOP, ACK, and clock stretching.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Open-drain drivers pull lines LOW or release them (Hi-Z) to let pull-up resistors pull HIGH \u2014 enabling safe wired-AND multi-master arbitration without destructive short circuits. START: SDA falls while SCL=1. STOP: SDA rises while SCL=1. Every 8 bits gets a 9th-clock ACK (SDA=0). Clock stretching: a slow slave holds SCL LOW to pause the master!",
+    "detailedExplanation": "Two masters sending simultaneously detect arbitration loss the exact bit one tries to release SDA (1) while seeing SDA pulled LOW (0) by the winner \u2014 zero data corruption!",
+    "codeSnippet": "// Standard: 100 kbps | Fast: 400 kbps | Fast+: 1 Mbps | High-Speed: 3.4 Mbps\n// Pull-up too big -> slow RC rise time; too small -> excess sink current!",
+    "example": "",
+    "commonMistakes": "Forgetting the repeated-START (Sr) sequence before reading a register causes some sensors to reset their internal address pointer.",
+    "followUps": [
+      "How do you calculate the max pull-up resistor value for I\u00b2C?",
+      "Difference between 7-bit and 10-bit addressing?"
+    ],
+    "relatedLab": "/serial-protocols/",
+    "num": 287
+  },
+  {
+    "id": "Q-PRO-12",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "How does a UART Receiver reliably sample asynchronous data with 16\u00d7 oversampling?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "With no shared clock wire, the receiver clocks at 16 \u00d7 baud_rate. Upon seeing a falling edge (1\u21920 START bit), it waits 8 ticks to verify the center of the start bit (0), then samples every 16 ticks straight down the middle of each data bit (8N1) and STOP bit (1)!",
+    "detailedExplanation": "Sampling at the bit midpoint maximizes tolerance for clock baud-rate drift between TX and RX crystals (typically up to \u00b12\u20133% total mismatch across 10 bits).",
+    "codeSnippet": "// 8N1 = 1 start + 8 data + 0 parity + 1 stop = 10 bits/byte\n// Eff. payload at 115200 baud = 11,520 bytes/sec",
+    "example": "",
+    "commonMistakes": "Forgetting a 2-FF synchronizer on rx_pin before the falling-edge detector causes metastability and framing errors!",
+    "followUps": [
+      "What triggers a Framing Error vs Parity Error vs Overrun Error?",
+      "Why compute 16x divisor error before picking crystal frequency?"
+    ],
+    "relatedLab": "/serial-protocols/",
+    "num": 288
+  },
+  {
+    "id": "Q-PRO-13",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain the PCIe Protocol Stack: Transaction, Data Link, and Physical Layers.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Transaction Layer (TL): builds TLPs (MRd, MWr, CplD), enforces ordering and credit-based flow control. Data Link Layer (DLL): adds Sequence Number + LCRC and runs ACK/NAK replay buffer for lossless link reliability. Physical Layer (PHY): handles scrambling, encoding (8b/10b, 128b/130b, PAM4 in Gen6), lane striping, and SerDes equalization.",
+    "detailedExplanation": "Notice PCIe is a point-to-point serial packet network (not a shared bus!) \u2014 every Gen doubles per-lane rate: Gen3 8 GT/s, Gen4 16, Gen5 32, Gen6 64 GT/s (PAM4).",
+    "codeSnippet": "// Gen5 x16 raw bandwidth \u2248 32 GT/s * (128/130) * 16 / 8 \u2248 63 GB/s per direction!",
+    "example": "",
+    "commonMistakes": "Ignoring TLP header overhead (12\u201320 B + DLLP/ordering) causes designers to overestimate achievable DMA payload bandwidth.",
+    "followUps": [
+      "What is a posted (MWr) vs non-posted (MRd) transaction?",
+      "Why can't a MWr overtake another MWr?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 289
+  },
+  {
+    "id": "Q-PRO-14",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What is the PCIe LTSSM (Link Training and Status State Machine)?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "LTSSM initializes every PCIe link out of reset through: Detect (find receiver termination) \u2192 Polling (bit/symbol lock via TS1/TS2 ordered sets) \u2192 Configuration (agree lane width x1\u2013x16 & numbers) \u2192 L0 (normal traffic!) \u2014 plus Recovery (speed negotiation/re-equalization) and low-power L0s/L1/L2.",
+    "detailedExplanation": "Most post-silicon PCIe bring-up bugs get stuck inside Polling.Active or Recovery.Equalization due to SI attenuation, bad TX pre-emphasis, or lane-polarity inversion!",
+    "codeSnippet": "// Lane polarity inversion & lane reversal are corrected automatically during Polling/Configuration!",
+    "example": "",
+    "commonMistakes": "Leaving Recovery looping degrades link speed silently (e.g., training down from Gen5 to Gen1).",
+    "followUps": [
+      "What are TS1 and TS2 ordered sets?",
+      "Difference between L1 and L1 Substates (L1.1/L1.2)?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 290
+  },
+  {
+    "id": "Q-PRO-15",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Compare 8b/10b vs 128b/130b vs PAM4 encoding in high-speed SerDes.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "8b/10b (PCIe Gen1/2, USB 3.0) guarantees DC balance & clock transitions at 20% overhead. 128b/130b (PCIe Gen3\u20135) uses a 2-bit sync header + LFSR scrambler to slash overhead to 1.54%. PAM4 (PCIe Gen6, 400G/800G Ethernet) packs 2 bits per symbol using 4 voltage levels \u2014 doubling rate at the same Nyquist frequency, costing ~9.5 dB SNR!",
+    "detailedExplanation": "Because PAM4 slashes eye height by 3\u00d7, it mandates lightweight FEC (Forward Error Correction) and strong DSP/DFE equalization inside the receiver!",
+    "codeSnippet": "// Overhead comparison:\n// 8b/10b:    20.0% overhead\n// 128b/130b:  1.54% overhead\n// PAM4:       2 bits/UI (+ FEC)",
+    "example": "",
+    "commonMistakes": "Forgetting that 128b/130b relies on scrambling (NOT guaranteed running disparity) risks baseline wander if the scrambler is bypassed.",
+    "followUps": [
+      "Why does PAM4 use Gray coding across voltage levels?",
+      "Why is a clock-recovery PLL sensitive to long runs of 0s/1s?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 291
+  },
+  {
+    "id": "Q-PRO-16",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain DDR4 / DDR5 timing parameters: tRCD, tCL (CAS), tRP, tRAS, and tREFI.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "tRCD: delay from ACT (open row into sense amps) to RD/WR command. tCL: delay from RD command to first data beat on DQ pins. tRP: time to PRE (close row & precharge bitlines). tRAS: min row-active time. tREFI: average interval between refreshes (7.8 \u00b5s DDR4, 3.9 \u00b5s DDR5).",
+    "detailedExplanation": "Row-buffer HIT pays only tCL! Row-buffer MISS (wrong row open in that bank) pays tRP + tRCD + tCL \u2014 why memory controllers reorder requests to maximize bank-level row hits!",
+    "codeSnippet": "// Total latency for row conflict:\n// T_miss = tRP + tRCD + tCL  (often 3x slower than row hit!)",
+    "example": "",
+    "commonMistakes": "DDR5 splits each 64-bit DIMM channel into two independent 32-bit sub-channels (plus on-die ECC) to improve concurrency!",
+    "followUps": [
+      "What is Bank Group interleaving in DDR4/DDR5?",
+      "How does tRFC impact tail latency during refresh?"
+    ],
+    "relatedLab": "/topics/rowhammer-dram-attack/",
+    "num": 292
+  },
+  {
+    "id": "Q-PRO-17",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "How does HBM3 / HBM3E deliver ~1 TB/s+ per stack compared to DDR5?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "HBM stacks 8\u201312 DRAM dies vertically using TSVs (Through-Silicon Vias) on a silicon interposer right beside the GPU/NPU. Instead of narrow 64-bit high-speed DIMM pins, HBM uses a massive 1024-bit wide bus running at moderate per-pin speed \u2014 achieving huge bandwidth at much lower pJ/bit energy!",
+    "detailedExplanation": "Short interposer traces dramatically lower capacitive switching energy (CV\u00b2f), making HBM essential for AI training/inference where memory bandwidth dominates.",
+    "codeSnippet": "// HBM3 example: 1024 bits \u00d7 6.4 Gbps/pin / 8 = 819 GB/s (HBM3E: >1.1 TB/s per stack!)",
+    "example": "",
+    "commonMistakes": "HBM trade-off: fixed capacity per package, higher packaging cost (CoWoS/2.5D interposer), and tight thermal coupling!",
+    "followUps": [
+      "How does HBM handle independent pseudo-channels?",
+      "Compare HBM3 vs GDDR7 trade-offs."
+    ],
+    "relatedLab": "/hbm3-controller/",
+    "num": 293
+  },
+  {
+    "id": "Q-PRO-18",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain CXL (Compute Express Link) sub-protocols: CXL.io, CXL.cache, and CXL.mem.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Running physically over PCIe lanes with low-latency muxing: CXL.io handles discovery, enumeration, interrupts & DMA (PCIe-like). CXL.cache lets accelerators cache CPU host memory coherently. CXL.mem lets CPUs load/store device-attached memory pools directly with cache-line granularity!",
+    "detailedExplanation": "Type 1 devices (SmartNIC) use .io + .cache; Type 2 (GPUs/accelerators) use all three; Type 3 (memory expanders) use .io + .mem.",
+    "codeSnippet": "// Memory pooling: CPU executes normal load/store -> CXL.mem fetches cache line from remote DIMM pool!",
+    "example": "",
+    "commonMistakes": "CXL latency adds ~tens of nanoseconds over local DDR, so NUMA-aware OS placement remains critical.",
+    "followUps": [
+      "How does CXL differ from traditional PCIe DMA?",
+      "What new capabilities does CXL 3.0 fabric switching add?"
+    ],
+    "relatedLab": "/cxl/",
+    "num": 294
+  },
+  {
+    "id": "Q-PRO-19",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What is UCIe (Universal Chiplet Interconnect Express) and why do modern SoCs need it?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "UCIe is the open industry standard for die-to-die (chiplet) communication inside a single package \u2014 mapping PCIe/CXL/streaming protocols cleanly over dense, ultra-short parallel traces achieving sub-pJ/bit energy and huge shoreline bandwidth density (Tbps/mm).",
+    "detailedExplanation": "Splitting one giant reticle-limit GPU/CPU into smaller chiplets boosts manufacturing yield, mixes process nodes (e.g., 3 nm compute + 6 nm I/O), and reuses verified IPs!",
+    "codeSnippet": "// Standard Package (organic substrate): ~25\u2013100 Gbps/mm\n// Advanced Package (CoWoS/EMIB): >1,300 Gbps/mm!",
+    "example": "",
+    "commonMistakes": "Die-to-die links still require repair/redundant lanes because a single micro-bump defect would otherwise scrap an entire multi-die package.",
+    "followUps": [
+      "How does UCIe handle lane repair and CRC retry?",
+      "What is the Die-to-Die Adapter layer?"
+    ],
+    "relatedLab": "/protocols/ucie/",
+    "num": 295
+  },
+  {
+    "id": "Q-PRO-20",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Compare MESI vs MOESI cache coherence protocols.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "MESI states: Modified, Exclusive, Shared, Invalid. MOESI adds O (Owned) \u2014 allowing one core holding dirty data to share read-only copies with other cores without writing the dirty line back to slow DRAM first! It remains responsible for eventually flushing it.",
+    "detailedExplanation": "AMD EPYC/Zen and ARM systems heavily use MOESI/chi-variants to eliminate unnecessary DRAM write-back stalls on read-shared hot locks.",
+    "codeSnippet": "// Core 0 has M (dirty) -> Core 1 reads:\n// MESI: flush M->DRAM, both go S\n// MOESI: Core 0 goes O, forwards dirty data directly to Core 1 (S)!",
+    "example": "",
+    "commonMistakes": "False sharing (two unrelated variables sitting on the same 64-byte cache line modified by different cores) triggers constant cache-line ping-ponging!",
+    "followUps": [
+      "What is the F (Forward) state in MESIF (Intel)?",
+      "Snooping bus vs Directory-based coherence?"
+    ],
+    "relatedLab": "/cxl/",
+    "num": 296
+  },
+  {
+    "id": "Q-PRO-21",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "How does USB 2.0 / 3.x vs Ethernet frame & verify packets?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Ethernet (IEEE 802.3) is peer-to-peer layered framing (Preamble/SFD + MAC Dst/Src + EtherType + Payload + 32-bit CRC/FCS) with no retransmission in MAC. USB is strictly host-scheduled (no device speaks unless polled!), using token/data/handshake packets (ACK/NAK/STALL) and CRC5/CRC16 error checks.",
+    "detailedExplanation": "Ethernet switches inspect L2 MAC headers to forward frames across full-duplex SerDes links using Flow Control (PAUSE / PFC Priority Flow Control for lossless AI fabrics).",
+    "codeSnippet": "// Min Ethernet frame = 64 bytes (46 B min payload + 18 B header/FCS)\n// Plus 12 B IFG + 8 B Preamble/SFD on wire",
+    "example": "",
+    "commonMistakes": "Testing Ethernet throughput without accounting for the 20-byte preamble/IFG overhead miscalculates line rate on small 64-byte packets!",
+    "followUps": [
+      "Why is Ethernet minimum frame 64 bytes?",
+      "How does Priority Flow Control (PFC) prevent drops in RoCE v2?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 297
+  },
+  {
+    "id": "Q-PRO-22",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What is Head-of-Line (HOL) Blocking in AXI/NoC interconnects and Virtual Channels (VCs)?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "If one stalled/slow packet sits at the front of a single shared FIFO queue, every unrelated packet behind it (even ones destined for completely free outputs/addresses!) freezes behind it. Virtual Channels (VCs) split the buffer into independent logical queues sharing the same physical wire \u2014 letting free traffic pass blocked packets and breaking protocol-level deadlocks!",
+    "detailedExplanation": "Message-class separation (putting Requests, Responses, and Snoop traffic on separate VCs) is mandatory to guarantee deadlock-free cache coherence in NoCs!",
+    "codeSnippet": "// Separate VCs prevent circular Request <-> Response dependency deadlocks across ring/mesh NoCs.",
+    "example": "",
+    "commonMistakes": "Never mix Read Response and Read Request inside the same shared blocking FIFO in a coherent fabric!",
+    "followUps": [
+      "How does Virtual Output Queuing (VOQ) eliminate switch HOL blocking?",
+      "How do wormhole vs store-and-forward routers differ?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 298
+  },
+  {
+    "id": "Q-PRO-23",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "Explain DMA Scatter-Gather vs simple single-buffer DMA.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Simple DMA copies one contiguous block (src, dst, len). Because OS virtual memory maps contiguous user buffers to scattered non-contiguous physical pages, Scatter-Gather DMA reads a linked list of descriptors (addr, len, next_ptr) in memory and executes all fragments autonomously without interrupting the CPU between pages!",
+    "detailedExplanation": "Reduces CPU interrupt overhead dramatically in NVMe storage, Ethernet NICs, and GPU tensor transfers.",
+    "codeSnippet": "typedef struct { uint64_t addr; uint32_t len; uint32_t flags; uint64_t next; } dma_desc_t;",
+    "example": "",
+    "commonMistakes": "Forgetting cache invalidation/flushing before/after non-coherent DMA reads causes CPUs to see stale cached data!",
+    "followUps": [
+      "What is an IOMMU / SMMU and how does it protect DMA?",
+      "Contrast polled descriptor rings vs interrupt-driven completion."
+    ],
+    "relatedLab": "/protocols/",
+    "num": 299
+  },
+  {
+    "id": "Q-PRO-24",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What does AXI4 AxQOS, AxPROT, and AxCACHE control?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "AxQOS[3:0]: priority hint (0 lowest, 15 highest) so interconnects let latency-sensitive display/CPU traffic beat bulk GPU/DMA. AxPROT[2:0]: privileged, non-secure (ARM TrustZone NS bit!), and instruction/data flags. AxCACHE[3:0]: bufferable, modifiable, allocate flags controlling caches & write merging.",
+    "detailedExplanation": "Incorrectly marking MMIO peripheral registers as bufferable/modifiable lets the interconnect merge or reorder register writes \u2014 completely breaking hardware devices!",
+    "codeSnippet": "// Device/MMIO registers: AxCACHE = 4'b0000 (Device Non-bufferable)\n// Normal WB RAM:         AxCACHE = 4'b1111 (Write-Back, R/W Allocate)",
+    "example": "",
+    "commonMistakes": "Marking TrustZone secure reads with the wrong AxPROT[1] bit gets rejected by TZASC with SLVERR/DECERR.",
+    "followUps": [
+      "How does AWCACHE[1] (Modifiable) affect burst splitting/merging?",
+      "Who sets AxPROT[1] in a Cortex-A SoC?"
+    ],
+    "relatedLab": "/protocols/",
+    "num": 300
+  },
+  {
+    "id": "Q-PRO-25",
+    "category": "protocols",
+    "categoryName": "Protocols & Interconnect",
+    "categoryBadge": "cat-proto",
+    "title": "What is an End-to-End CRC / Poison Bit in SoC interconnects & memory protocols?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "An uncorrected bit flip (from cosmic rays or Rowhammer!) sets a poison metadata bit attached to the cache line/packet instead of crashing the whole server immediately. The error propagates harmlessly until a consumer actually reads that poisoned line, triggering a clean machine-check exception isolated to just the affected process!",
+    "detailedExplanation": "Data-path CRC/parity protects internal SRAMs and interconnect wires from silent data corruption (SDC) in data-center AI chips and automotive ISO 26262 SoCs.",
+    "codeSnippet": "// If DRAM ECC sees DUE -> return data + poison=1 (keeps healthy VMs alive!)",
+    "example": "",
+    "commonMistakes": "Masking or dropping the poison bit inside a bridge silently turns a detectable fault into catastrophic Silent Data Corruption!",
+    "followUps": [
+      "Compare End-to-End CRC vs link-by-link parity.",
+      "How does ASIL-D handle uncorrectable errors?"
+    ],
+    "relatedLab": "/topics/cosmic-rays-single-event-upsets/",
+    "num": 301
+  },
+  {
+    "id": "Q-GPU-09",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "Explain The 3 Cs of Cache Misses (plus Coherency misses) and how to fix each.",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Compulsory (Cold): first access ever (fix: prefetching, larger cache lines). Capacity: working set exceeds cache size (fix: larger cache, loop tiling). Conflict: multiple hot lines hash to the same set (fix: higher associativity, victim cache). Coherency (4th C): invalidations from other cores sharing/falsely sharing a line.",
+    "detailedExplanation": "Understanding which 'C' dominates tells architects whether to spend silicon area on larger SRAM capacity, more ways, or a better prefetcher.",
+    "codeSnippet": "// Loop tiling shrinks working set into L1/shared memory to slash Capacity misses!",
+    "example": "",
+    "commonMistakes": "Raising associativity reduces conflict misses but increases tag-comparator area, power, and hit latency!",
+    "followUps": [
+      "What is a VIPT (Virtually Indexed, Physically Tagged) cache?",
+      "How does page coloring reduce conflict misses?"
+    ],
+    "relatedLab": "/tools/cache-sim/",
+    "num": 302
+  },
+  {
+    "id": "Q-GPU-10",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "Explain Memory Coalescing in GPUs and why uncoalesced access kills throughput.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "When 32 threads in a warp issue a load/store simultaneously, the GPU coalesces addresses falling inside the same 32B/128B cache sector into 1 single memory transaction. Strided or scattered random accesses shatter that into up to 32 separate transactions \u2014 wasting ~97% of effective DRAM bandwidth!",
+    "detailedExplanation": "This is why GPUs prefer Struct of Arrays (SoA) (x[i], y[i], z[i]) over Array of Structs (AoS) (p[i].x, p[i].y, p[i].z) for streaming kernels!",
+    "codeSnippet": "// Coalesced (SoA): thread tid reads x[tid] -> contiguous 128 B line!\n// Strided (AoS):   thread tid reads p[tid].x -> jumps by sizeof(p)!",
+    "example": "",
+    "commonMistakes": "A single misaligned offset shifts a warp across two cache lines, silently doubling memory transactions!",
+    "followUps": [
+      "Compare cache sector (32 B) vs full line (128 B) coalescing.",
+      "How does L1 cache help mitigate strided reads?"
+    ],
+    "relatedLab": "/labs/minigpu/",
+    "num": 303
+  },
+  {
+    "id": "Q-GPU-11",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "How does a GPU hide hundreds of cycles of DRAM latency without giant CPU Out-of-Order windows?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "CPUs burn silicon on deep OOO reorder buffers, giant caches, and aggressive branch predictors to minimize single-thread latency. GPUs trade those for massive multithreading (occupancy): when Warp 0 stalls on a 400-cycle HBM read, the warp scheduler switches in zero cycles to Warp 1, Warp 2, ... Warp 31 already resident in the giant register file!",
+    "detailedExplanation": "Zero-cycle switching works only because every resident warp keeps its own dedicated registers on-chip \u2014 register spilling to local memory crushes occupancy immediately.",
+    "codeSnippet": "// Latency hiding: need >= (400 cycles / compute_cycles_per_warp) resident warps!",
+    "example": "",
+    "commonMistakes": "Too many registers per thread caps active warps per SM, leaving ALU pipelines starved on memory stalls.",
+    "followUps": [
+      "What is GPU occupancy and is 100% always fastest?",
+      "Why do GPUs still add large L2 caches now (e.g. H100 50 MB)?"
+    ],
+    "relatedLab": "/labs/minigpu/",
+    "num": 304
+  },
+  {
+    "id": "Q-GPU-12",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "Explain Systolic Arrays (Google TPU / AI NPUs) and why they crush MAC power efficiency.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A systolic array is a 2D mesh of simple MAC Processing Elements (PEs) that pass activations horizontally and partial sums/weights vertically directly from neighbor to neighbor in lockstep \u2014 achieving huge data reuse with almost zero SRAM/register-file reads per MAC!",
+    "detailedExplanation": "Remember: moving 1 operand from DRAM costs ~100\u20131000\u00d7 more energy than performing an FP16/INT8 multiply-add! Systolic reuse directly attacks the memory wall.",
+    "codeSnippet": "// Output-stationary vs Weight-stationary vs Row-stationary dataflow\n// 128x128 array performs 16,384 MACs per single clock cycle!",
+    "example": "",
+    "commonMistakes": "Small or odd matrix shapes under-utilize a rigid 128\u00d7128 systolic array, dropping effective TOPS dramatically!",
+    "followUps": [
+      "Compare weight-stationary vs output-stationary dataflow.",
+      "How does sparsity acceleration skip zero weights?"
+    ],
+    "relatedLab": "/ai-chip-design/",
+    "num": 305
+  },
+  {
+    "id": "Q-GPU-13",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "What is the difference between Write-Through vs Write-Back caches (and Write-Allocate)?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Write-Through updates both cache and lower memory on every write (simpler coherence, heavier memory traffic). Write-Back updates only the cache line, sets a dirty bit, and writes to memory only upon eviction (saves huge bandwidth, needs flush/dirty tracking). Write-Allocate fetches the line into cache on a write miss.",
+    "detailedExplanation": "Modern L1/L2 CPU caches almost universally use Write-Back + Write-Allocate paired with write buffers to absorb burst writes cleanly.",
+    "codeSnippet": "// Write-Back dirty eviction: must write old line to L2/DRAM BEFORE loading new line!",
+    "example": "",
+    "commonMistakes": "Streaming full-line writes (like memset or DMA) waste bandwidth fetching old data under Write-Allocate \u2014 solved via non-temporal/cache-bypassing stores.",
+    "followUps": [
+      "How does a Write Buffer prevent stalling on Write-Through?",
+      "What happens on a dirty line snoop from another core?"
+    ],
+    "relatedLab": "/tools/cache-sim/",
+    "num": 306
+  },
+  {
+    "id": "Q-GPU-14",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "Explain Branch Prediction (2-bit saturating counter, gshare, TAGE) and mispredict penalty.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Deep CPU pipelines can't stall waiting for branch targets. A 2-bit counter predicts taken/not-taken with hysteresis (surviving a single loop-exit glitch!). gshare XORs branch PC with global branch history to correlate dependent branches. TAGE cascades tagged tables of varying history lengths for >99% accuracy. A mispredict flushes the entire front-end pipeline!",
+    "detailedExplanation": "Modern 14\u201319 stage out-of-order cores pay ~15\u201320 cycles per branch mispredict \u2014 making branch prediction accuracy one of the top IPC levers!",
+    "codeSnippet": "// 2-bit states: 00 (Strong N), 01 (Weak N), 10 (Weak T), 11 (Strong T)",
+    "example": "",
+    "commonMistakes": "Unpredictable data-dependent if branches inside tight loops destroy IPC \u2014 replace with branchless cmov / predicates when possible.",
+    "followUps": [
+      "What is a BTB (Branch Target Buffer) vs RAS (Return Address Stack)?",
+      "Why don't GPUs invest heavily in TAGE predictors?"
+    ],
+    "relatedLab": "/riscv-from-scratch/",
+    "num": 307
+  },
+  {
+    "id": "Q-GPU-15",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "Explain Tomasulo's Algorithm and Reorder Buffer (ROB) in Out-of-Order CPUs.",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "Out-of-Order cores eliminate WAR and WAW false hazards via Register Renaming, dispatch instructions into Reservation Stations to execute as soon as operands become ready (dataflow execution), and buffer results inside the ROB so instructions commit/retire strictly in program order (preserving precise exceptions!).",
+    "detailedExplanation": "The Common Data Bus (CDB) wakes up waiting dependent instructions right when an ALU finishes, forwarding results without touching architectural registers.",
+    "codeSnippet": "// Fetch -> Decode/Rename -> Issue/Execute (OoO) -> Writeback (CDB) -> Commit (In-Order ROB)",
+    "example": "",
+    "commonMistakes": "Sizing the ROB too small caps instruction-level parallelism (ILP) whenever a load misses to DRAM!",
+    "followUps": [
+      "Difference between Physical Register File (PRF) vs ROB-holding values?",
+      "How do speculative loads detect violations (LSQ)?"
+    ],
+    "relatedLab": "/riscv-from-scratch/",
+    "num": 308
+  },
+  {
+    "id": "Q-GPU-16",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "What is Roofline Model analysis (Compute-Bound vs Memory-Bound)?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "The Roofline Model plots Achievable Performance (FLOPS/s) against Arithmetic Intensity (FLOPs per Byte transferred from DRAM). Below the ridge point, performance is capped by Memory Bandwidth \u00d7 Intensity (memory-bound); above the ridge point, it hits peak ALU Compute (compute-bound).",
+    "detailedExplanation": "LLM token decode (GEMV, intensity \u2248 1 FLOP/B) is heavily memory-bound (needs HBM bandwidth!); LLM prefill (GEMM, intensity \u226b 100 FLOP/B) is compute-bound (needs Tensor Cores!).",
+    "codeSnippet": "// Ridge Point = Peak FLOPS / Peak BW\n// Ex: 1000 TFLOPS / 3 TB/s \u2248 333 FLOPs/byte",
+    "example": "",
+    "commonMistakes": "Optimizing ALU utilization on a memory-bound kernel yields ~0% speedup \u2014 quantize weights or fuse operators instead!",
+    "followUps": [
+      "How does quantization (FP16 \u2192 INT4) boost decode speed?",
+      "How does FlashAttention raise arithmetic intensity?"
+    ],
+    "relatedLab": "/topics/memory-wall-cpu-stalls/",
+    "num": 309
+  },
+  {
+    "id": "Q-GPU-17",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "What is a TLB (Translation Lookaside Buffer) and how do Huge Pages cut misses?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A TLB caches recent Virtual \u2192 Physical address translations so the CPU/GPU doesn't perform a slow 4-level page-table walk in DRAM on every memory access. Using 2 MB or 1 GB Huge Pages instead of 4 KB pages boosts TLB reach by 512\u00d7\u2013262,144\u00d7, slashing TLB miss stalls on giant datasets!",
+    "detailedExplanation": "A single 100-entry 4 KB TLB covers only 400 KB of memory; with 2 MB huge pages it covers 200 MB!",
+    "codeSnippet": "// TLB Reach = Entries \u00d7 Page Size",
+    "example": "",
+    "commonMistakes": "On a VIPT L1 cache, large caches exceeding Page_Size \u00d7 Associativity risk virtual aliasing unless handled by hardware/OS coloring.",
+    "followUps": [
+      "How do TLB shootdowns hurt multi-core scaling?",
+      "What is a Page Table Walker (PTW)?"
+    ],
+    "relatedLab": "/arm-architecture/",
+    "num": 310
+  },
+  {
+    "id": "Q-GPU-18",
+    "category": "gpu-architecture",
+    "categoryName": "Computer Architecture & GPU",
+    "categoryBadge": "cat-gpu",
+    "title": "What is the Memory Wall and Dark Silicon problem in modern chips?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "The Memory Wall is the widening gap between sub-nanosecond logic compute and hundreds-of-cycles off-chip DRAM access. Dark Silicon is the post-Dennard reality that voltage stopped scaling (~0.7 V), so power density prevents lighting up all billions of transistors on a die simultaneously without exceeding TDP \u2014 forcing specialized accelerators and chiplets.",
+    "detailedExplanation": "This dual wall explains why AI chips obsess over HBM/on-chip SRAM, INT8/FP8 precision, systolic reuse, and heterogeneous power-gated blocks.",
+    "codeSnippet": "// P_dyn = \u03b1 \u00b7 C \u00b7 V\u00b2 \u00b7 f   (V stuck -> power density climbs with transistor count!)",
+    "example": "",
+    "commonMistakes": "Adding more general-purpose cores won't speed up workloads that are already capped by thermal power budget or DRAM pins.",
+    "followUps": [
+      "Why did Dennard scaling end around 2005\u20132006?",
+      "How does 3D SRAM stacking (V-Cache) fight the Memory Wall?"
+    ],
+    "relatedLab": "/is-moores-law-dead/",
+    "num": 311
+  },
+  {
+    "id": "Q-CDC-15",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "What is RDC (Reset Domain Crossing) and how does it cause metastability?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "RDC happens when a flip-flop driven by Reset Domain A feeds a flip-flop in Reset Domain B (even if both share the exact same clock!). When Domain A resets asynchronously while Domain B stays active, the Q output toggles asynchronously relative to B's clock \u2014 violating setup/hold and causing metastability!",
+    "detailedExplanation": "Remember: CDC tools check clock boundaries; RDC needs dedicated verification because two flops on one clock still glitch across independent soft/power resets!",
+    "codeSnippet": "// Fix options:\n// 1) Clamp/isolate Domain A output during A's reset\n// 2) Gate Domain B enable/capture cleanly\n// 3) Synchronize reset order (assert B before/with A)",
+    "example": "",
+    "commonMistakes": "Hot-resetting a single PCIe or USB IP block while the AXI interconnect keeps clocking frequently triggers silent RDC lockups.",
+    "followUps": [
+      "Compare CDC vs RDC fix strategies.",
+      "How does an isolation cell prevent RDC glitches?"
+    ],
+    "relatedLab": "/clock-domain-crossing/",
+    "num": 312
+  },
+  {
+    "id": "Q-CDC-16",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "What is a Toggle Synchronizer vs a Pulse Synchronizer (and when does it miss pulses)?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A pulse synchronizer turns a fast-domain 1-cycle pulse into a toggle level (t <= t ^ pulse), sends that toggle through a 2-FF sync into the destination clock, and converts it back into a 1-cycle pulse via XOR edge-detect (q2 ^ q3)! It misses pulses if two input pulses arrive closer together than the destination clock's resolution (~2\u00d7 dest period).",
+    "detailedExplanation": "Because the toggle flips only once per event, a brief 1-cycle pulse from a 500 MHz clock never vanishes between edges of a 50 MHz clock!",
+    "codeSnippet": "// Src clk:  if (pulse_in) tog <= ~tog;\n// Dst clk:  {q3, q2, q1} <= {q2, q1, tog};\n//           assign pulse_out = q2 ^ q3;",
+    "example": "",
+    "commonMistakes": "Never apply a toggle synchronizer to burst pulses back-to-back without adding a full handshake (ack feedback)!",
+    "followUps": [
+      "How do you extend a pulse synchronizer with busy feedback?",
+      "Can you synchronize a level signal with a pulse sync?"
+    ],
+    "relatedLab": "/videos/cdc/",
+    "num": 313
+  },
+  {
+    "id": "Q-CDC-17",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "Explain the MCP (Multi-Cycle Path) / Mux-Based Data Synchronizer for multi-bit buses.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Hold the multi-bit data bus strictly frozen on the source domain, send only the single-bit load_en control signal through a 2-FF (or toggle/handshake) synchronizer to the destination domain, and use that synchronized pulse to mux-capture the already-settled data bus safely!",
+    "detailedExplanation": "Because data stopped changing multiple cycles before the synchronized enable arrives, there is zero skew/metastability on any data bit \u2014 using just 1 synchronizer instead of an entire FIFO!",
+    "codeSnippet": "// Dst domain:\nalways_ff @(posedge dst_clk)\n  if (en_sync_pulse) dst_data <= src_data; // src_data frozen!",
+    "example": "",
+    "commonMistakes": "Do NOT attach 2-FF sync flops onto src_data itself \u2014 use SDC set_max_delay -datapath_only so skew across bits stays < 1 dest period!",
+    "followUps": [
+      "How do you verify src_data stays stable until ack returns?",
+      "When prefer Async FIFO over MCP mux sync?"
+    ],
+    "relatedLab": "/clock-domain-crossing/",
+    "num": 314
+  },
+  {
+    "id": "Q-CDC-18",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "What does set_max_delay -datapath_only do on a CDC bus, and why is it critical?",
+    "difficulty": "Advanced",
+    "experience": "3\u20137 Years",
+    "directAnswer": "set_false_path tells the timing tool to ignore the wire completely \u2014 allowing one bit of a Gray-code pointer to route across the whole chip (6 ns) while another routes locally (0.5 ns), completely breaking single-bit Gray transitions! set_max_delay -datapath_only <T_src> bounds total wire delay and skew < 1 clock period without comparing unrelated clock edges!",
+    "detailedExplanation": "Crucial rule: Gray-code pointer skew across all bits MUST stay strictly less than 1 source clock period (or destination period, conservatively min(T_src, T_dst)).",
+    "codeSnippet": "set_max_delay -from [get_cells wr_ptr_gray_reg*] \\\n              -to   [get_cells rd_sync1_reg*] -datapath_only 2.0",
+    "example": "",
+    "commonMistakes": "Using blanket set_clock_groups -asynchronous hides ALL skew errors on Gray-code pointers unless overridden with set_max_delay -datapath_only!",
+    "followUps": [
+      "Difference between set_max_delay with vs without -datapath_only?",
+      "Why include -datapath_only on async FIFO pointers?"
+    ],
+    "relatedLab": "/sta/",
+    "num": 315
+  },
+  {
+    "id": "Q-CDC-19",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "How do you handle combinational logic BEFORE a 2-FF synchronizer?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Never put combinational logic directly before a 2-FF synchronizer! Glitches produced by unequal gate paths multiply the effective transition rate (f_data in the MTBF formula) and get captured as false events on the destination domain. Always register the signal on the source clock first, then wire Q straight to sync1.D.",
+    "detailedExplanation": "Even a single AND gate or mux in front of sync1.D fails every commercial CDC lint rule (SpyGlass Ac_glitch03).",
+    "codeSnippet": "// Bad:  sync1 <= a & b;\n// Good: src_q <= a & b;  (src_clk)\n//       sync1 <= src_q;  (dst_clk) -> sync2 <= sync1;",
+    "example": "",
+    "commonMistakes": "Remember: MTBF shrinks linearly as f_data rises \u2014 glitches turn a million-year MTBF into hours!",
+    "followUps": [
+      "Why does a registered signal eliminate combinational glitches?",
+      "Is combinational logic allowed between sync1 and sync2?"
+    ],
+    "relatedLab": "/tools/cdc-lab/",
+    "num": 316
+  },
+  {
+    "id": "Q-CDC-20",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "Why must there be NO combinational logic between sync1 and sync2 of a 2-FF synchronizer?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Every picosecond of combinational delay between sync1.Q and sync2.D steals resolution time t_r right out of the exponent of MTBF = exp(t_r / \u03c4) / (f_clk \u00b7 f_data \u00b7 T_w)! Even losing 150 ps can collapse MTBF by orders of magnitude!",
+    "detailedExplanation": "Place sync1 and sync2 physically side-by-side (ASYNC_REG attribute in FPGAs / dedicated hardened double-flop cell in ASICs) with direct minimum-length routing.",
+    "codeSnippet": "(* ASYNC_REG = \"TRUE\" *) reg sync1, sync2;\nalways_ff @(posedge dst_clk) begin\n  sync1 <= src_q;\n  sync2 <= sync1; // direct Q->D wire, zero logic!\nend",
+    "example": "",
+    "commonMistakes": "Also prevent synthesis/CTS from fanning out sync1.Q to any other logic \u2014 only sync2.D may read sync1.Q!",
+    "followUps": [
+      "What does ASYNC_REG tell Vivado placement?",
+      "What is a dedicated metastability-hardened standard cell?"
+    ],
+    "relatedLab": "/videos/cdc/",
+    "num": 317
+  },
+  {
+    "id": "Q-CDC-21",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "What is Fast-to-Slow vs Slow-to-Fast CDC synchronization?",
+    "difficulty": "Beginner",
+    "experience": "Fresher",
+    "directAnswer": "Slow-to-Fast: safe for 2-FF level sync because every slow source value stays stable across multiple fast destination edges. Fast-to-Slow: a short pulse from the fast clock can fall entirely between two slow clock edges and be missed silently \u2014 requiring either pulse stretching, a toggle synchronizer, handshake, or async FIFO!",
+    "detailedExplanation": "Always check the minimum pulse width requirement: source signal must stay stable for \u2265 1.5\u00d7 destination clock period (conservatively 2\u00d7) to guarantee capture by a 2-FF level synchronizer.",
+    "codeSnippet": "// Guaranteed capture rule for level signal:\n// T_src_stable >= 1.5 * T_dst_clk (+ skew margin)",
+    "example": "",
+    "commonMistakes": "Assuming a 2-FF sync works identically for both directions is one of the top fresher CDC interview mistakes!",
+    "followUps": [
+      "How does full 4-phase handshake solve fast-to-slow safely?",
+      "When is a pulse stretcher unsafe?"
+    ],
+    "relatedLab": "/tools/cdc-lab/",
+    "num": 318
+  },
+  {
+    "id": "Q-CDC-22",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "Explain the 4-Phase Handshake (REQ/ACK) synchronizer for control and data crossing.",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "1) Source latches data & raises REQ=1 (sync'd to dest). 2) Dest sees REQ=1, samples data, raises ACK=1 (sync'd to src). 3) Source sees ACK=1, drops REQ=0. 4) Dest sees REQ=0, drops ACK=0 (source waits for ACK=0 before next transfer).",
+    "detailedExplanation": "Guarantees zero dropped events and zero data corruption across any arbitrary clock ratio (even 1000:1!) \u2014 trading latency (~4\u20136 round-trip sync cycles per transfer) for rock-solid reliability.",
+    "codeSnippet": "// Full throughput ceiling \u2248 1 transfer per (2*T_src + 2*T_dst + 4*sync_latency)",
+    "example": "",
+    "commonMistakes": "Skipping phase 3\u20134 (not waiting for ACK to fall before starting a new transfer) loses pulses under varying clock frequencies!",
+    "followUps": [
+      "How does a 2-Phase (toggle) handshake double throughput?",
+      "When choose 4-phase handshake vs Async FIFO?"
+    ],
+    "relatedLab": "/clock-domain-crossing/",
+    "num": 319
+  },
+  {
+    "id": "Q-CDC-23",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "What is Glitch-Free Clock Switching (clock mux) synchronization?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "A standard 2:1 mux between clk0 and clk1 creates runt/glitch pulses whenever sel toggles while clocks disagree. Fix: use two cross-coupled falling-edge/latch synchronizer chains ensuring clk0 cleanly shuts OFF (en0 == 0) before clk1 is permitted to turn ON (en1 == 1) \u2014 break-before-make!",
+    "detailedExplanation": "Notice: both clocks must be running during the switch! If clk0 stops completely, its synchronizer never clocks en0 \u2192 0, deadlocking clk1 from turning on!",
+    "codeSnippet": "// Branch 0: en0_in = ~sel & ~en1_sync -> sync on clk0 (negedge)\n// Branch 1: en1_in =  sel & ~en0_sync -> sync on clk1 (negedge)\n// Out:      clk_out = (clk0 & en0_sync) | (clk1 & en1_sync);",
+    "example": "",
+    "commonMistakes": "Using posedge flops instead of negedge flops (or latch-based ICG cells) risks chopping the high half of the clock pulse!",
+    "followUps": [
+      "How do you switch away from a dead clock?",
+      "How does STA constrain a clock mux (set_clock_groups -logically_exclusive)?"
+    ],
+    "relatedLab": "/rtl_design/",
+    "num": 320
+  },
+  {
+    "id": "Q-CDC-24",
+    "category": "cdc",
+    "categoryName": "Clock Domain Crossing (CDC)",
+    "categoryBadge": "cat-cdc",
+    "title": "Why does CDC Simulation pass with bugs unless you enable Metastability / Jitter Injection?",
+    "difficulty": "Intermediate",
+    "experience": "1\u20133 Years",
+    "directAnswer": "Standard RTL simulators treat flip-flops as ideal zero-aperture samplers: a signal changing near a clock edge always resolves cleanly to 0 or 1 without X or \u00b11 cycle delay! Enabling CDC jitter/randomization (randomly adding 0 or 1 cycle delay on every crossing) exposes missing synchronizers, reconvergence skew, and broken Gray pointers right in simulation!",
+    "detailedExplanation": "In real silicon, setup/hold violations resolve randomly to either old or new value after unpredictable delay \u2014 static CDC + formal + random-delay sim together catch what plain RTL tests miss.",
+    "codeSnippet": "// Formal CDC + Dynamic Sim random +/- 1 cycle skew modeling\n// Catches: 2-FF on multi-bit bus, missing sync, reconvergence",
+    "example": "",
+    "commonMistakes": "Never waive a CDC tool error simply because 'our UVM regression passed 1,000 seeds' \u2014 ideal sim hides real metastability!",
+    "followUps": [
+      "What is the difference between structural CDC and functional CDC verification?",
+      "When do CDC waivers require formal proof?"
+    ],
+    "relatedLab": "/clock-domain-crossing/",
+    "num": 321
   }
 ];
-
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    ECX_INTERVIEW_CATEGORIES,
-    ECX_CODING_CHALLENGES,
-    ECX_SCENARIOS,
-    ECX_COMPANIES,
-    ECX_QUESTIONS
-  };
-}
