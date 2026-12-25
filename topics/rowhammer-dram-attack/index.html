@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <script>
+    (function () {
+      try {
+        var explicit = localStorage.getItem('ecrionix-theme-explicit');
+        var saved = localStorage.getItem('ecrionix-theme');
+        var t = (explicit === 'true' && saved === 'dark') ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <!-- Mandatory Google AdSense -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6672302762343789" crossorigin="anonymous"></script>
+  <!-- Mandatory EthicalAds -->
+  <script async src="https://media.ethicalads.io/media/client/ethicalads.min.js"></script>
+  <!-- Mandatory Google Analytics (GA4) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXZS8C1FLY"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXZS8C1FLY');</script>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rowhammer Explained: How Reading One Row of RAM Hacks Another (Interactive DRAM Lab) | EcrioniX</title>
+  <meta name="description" content="Interactive Rowhammer DRAM attack simulator: hammer aggressor wordlines around a 1T1C victim row, watch capacitor charge leak below VDD/2 to flip admin=0 to 1, and test 2x Refresh, TRR &amp; SECDED ECC mitigations live.">
+  <meta name="keywords" content="Rowhammer, DRAM Rowhammer attack, how Rowhammer works, bit flip RAM hack, double sided Rowhammer, Target Row Refresh TRR, DDR5 RFM PRAC, DRAM 1T1C capacitor leakage, true cell anti cell DRAM, ECC Hamming Rowhammer, hardware security VLSI, EcrioniX">
+  <link rel="canonical" href="https://ecrionix.org/topics/rowhammer-dram-attack/">
+
+  <meta property="og:site_name" content="EcrioniX">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Rowhammer: How Reading One Row of RAM Hacks Another">
+  <meta property="og:description" content="Never write to the victim row — just hammer its neighbors until physics flips admin=0 to 1. Try the live 1T1C DRAM disturbance lab and test TRR, 2x Refresh &amp; ECC!">
+  <meta property="og:url" content="https://ecrionix.org/topics/rowhammer-dram-attack/">
+  <meta property="og:image" content="https://ecrionix.org/favicon1.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+
+  <link rel="icon" href="/favicon1.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/ad-styles.css">
+  <link rel="stylesheet" href="/assets/site-theme.css?v=12">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Rowhammer: How Reading One Row of RAM Hacks Another — Interactive DRAM Physics & Mitigation Lab",
+        "description": "Engineering breakdown and interactive 1T1C DRAM disturbance simulator explaining Rowhammer physics (Kim et al. ISCA 2014), single- vs double-sided hammering, true-cells vs anti-cells, Project Zero privilege escalation, TRR, 2x Refresh, SECDED ECC, and DDR5 RFM/PRAC.",
+        "url": "https://ecrionix.org/topics/rowhammer-dram-attack/",
+        "author": { "@type": "Organization", "name": "EcrioniX" },
+        "publisher": { "@type": "Organization", "name": "EcrioniX", "url": "https://ecrionix.org/" },
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://ecrionix.org/" },
+          { "@type": "ListItem", "position": 2, "name": "Topics", "item": "https://ecrionix.org/topics/" },
+          { "@type": "ListItem", "position": 3, "name": "Rowhammer DRAM Attack", "item": "https://ecrionix.org/topics/rowhammer-dram-attack/" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is Rowhammer in DRAM memory?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Rowhammer is a DRAM disturbance phenomenon where repeatedly opening and closing (activating/precharging) one or two aggressor rows inside a 64 ms refresh window causes charge to leak out of capacitors in an adjacent victim row, flipping stored bits without ever writing to the victim row." }
+          },
+          {
+            "@type": "Question",
+            "name": "Why is double-sided Rowhammer much stronger than single-sided Rowhammer?",
+            "acceptedAnswer": { "@type": "Answer", "text": "In double-sided Rowhammer, the attacker brackets a victim row (N) between two aggressor rows (N-1 and N+1) and alternates activations on both sides, subjecting victim capacitors to electromagnetic coupling and subthreshold/GIDL leakage from both neighboring wordlines simultaneously." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can Rowhammer flip a 0 to a 1 if DRAM capacitors only lose charge?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Real DRAM chips mix true-cells (charged = logic 1, discharged = logic 0) and anti-cells (charged = logic 0, discharged = logic 1) across subarrays for routing and sense-amp balance. When an anti-cell loses charge below VDD/2, the sense amplifier reads a 1 instead of 0." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does doubling the DRAM refresh rate (32 ms) completely stop Rowhammer?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Doubling the refresh rate halves the time available between refreshes, which raises the difficulty on older chips, but modern sub-1x nm DDR4/LPDDR4 chips can flip bits in fewer than 10,000–50,000 activations — easily fitting inside a 32 ms window." }
+          },
+          {
+            "@type": "Question",
+            "name": "Why didn't Target Row Refresh (TRR) permanently fix Rowhammer?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Many in-DRAM TRR designs track only a small table of heavily accessed rows using fixed sampling windows. Research such as TRRespass (2020) and Blacksmith (2021) bypassed TRR with many-sided, non-uniform activation patterns that evict or dodge the tracker while still crossing the disturbance threshold." }
+          },
+          {
+            "@type": "Question",
+            "name": "How does DDR5 defend against Rowhammer better than DDR3 and DDR4?",
+            "acceptedAnswer": { "@type": "Answer", "text": "DDR5 introduces Refresh Management (RFM) commands so the memory controller gives DRAM extra refresh time under heavy activation rates, alongside on-die ECC for reliability and JEDEC Per-Row Activation Counting (PRAC) enhancements to track every individual row accurately." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root, html[data-theme="light"] {
+      --t-bg: #f8fafc; --t-card: #ffffff; --t-surface: #f1f5f9;
+      --t-bdr: #e2e8f0; --t-bdr-hi: #cbd5e1;
+      --t-txt: #1e293b; --t-bright: #0f172a; --t-muted: #475569;
+      --t-sky: #0284c7; --t-sky-soft: rgba(2, 132, 199, 0.1);
+      --t-ros: #be123c; --t-ros-soft: rgba(190, 18, 60, 0.1);
+      --t-grn: #15803d; --t-grn-soft: rgba(21, 128, 61, 0.11);
+      --t-amb: #b45309; --t-amb-soft: rgba(217, 119, 6, 0.12);
+      --rh-canvas: #f8fafc; --rh-bl: #94a3b8; --rh-wl: #64748b;
+      --rh-cell-bg: #e2e8f0; --rh-cell-bdr: #64748b;
+      --t-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --t-mono: 'JetBrains Mono', Consolas, monospace;
+      --t-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html[data-theme="dark"] {
+      --t-bg: #070b14; --t-card: #0d1424; --t-surface: #131c31;
+      --t-bdr: #1e293b; --t-bdr-hi: #334155;
+      --t-txt: #cbd5e1; --t-bright: #f8fafc; --t-muted: #94a3b8;
+      --t-sky: #38bdf8; --t-sky-soft: rgba(56, 189, 248, 0.14);
+      --t-ros: #fb7185; --t-ros-soft: rgba(251, 113, 133, 0.14);
+      --t-grn: #34d399; --t-grn-soft: rgba(52, 211, 153, 0.14);
+      --t-amb: #fbbf24; --t-amb-soft: rgba(251, 191, 36, 0.14);
+      --rh-canvas: #0b1120; --rh-bl: #475569; --rh-wl: #64748b;
+      --rh-cell-bg: #1e293b; --rh-cell-bdr: #475569;
+      --t-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; background: var(--t-bg); color: var(--t-txt); font-family: var(--t-sans); line-height: 1.65; }
+
+    .nav { position: sticky; top: 0; z-index: 90; background: var(--t-card); border-bottom: 1px solid var(--t-bdr); }
+    .nav-in { max-width: 1120px; margin: 0 auto; padding: 0.65rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { font-weight: 800; font-size: 1.08rem; color: var(--t-bright); text-decoration: none; }
+    .brand span { color: var(--t-ros); }
+    .nav-links { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    .nav-links a { text-decoration: none; color: var(--t-muted); font-size: 0.85rem; font-weight: 600; }
+    .nav-links a:hover { color: var(--t-sky); }
+    .theme-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--t-bdr-hi); background: var(--t-surface); color: var(--t-bright); cursor: pointer; font-size: 0.9rem; }
+
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
+    .bc { font-size: 0.8rem; color: var(--t-muted); margin-bottom: 1rem; }
+    .bc a { color: var(--t-muted); text-decoration: none; }
+    .bc a:hover { color: var(--t-sky); }
+
+    .eyebrow { display: inline-block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.25rem 0.72rem; border-radius: 999px; background: var(--t-ros-soft); color: var(--t-ros); border: 1px solid rgba(190,18,60,0.28); margin-bottom: 0.7rem; }
+    h1 { margin: 0 0 0.65rem; font-size: clamp(1.85rem, 4.2vw, 2.75rem); font-weight: 800; line-height: 1.14; color: var(--t-bright); }
+    h1 span { color: var(--t-ros); }
+    .lead { font-size: 1.05rem; color: var(--t-muted); max-width: 820px; margin: 0 0 1.4rem; }
+    h2 { margin: 2.3rem 0 0.75rem; font-size: 1.45rem; font-weight: 800; color: var(--t-bright); }
+    h3 { margin: 1.2rem 0 0.4rem; font-size: 1.08rem; font-weight: 700; color: var(--t-bright); }
+
+    .lab-card { background: var(--t-card); border: 1.5px solid var(--t-bdr-hi); border-radius: 18px; padding: 1.25rem; box-shadow: var(--t-shadow); margin: 1.25rem 0 2rem; }
+    .lab-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+    .lab-title { font-size: 1rem; font-weight: 800; color: var(--t-bright); }
+    .rh-priv { font-family: var(--t-mono); font-size: 0.76rem; font-weight: 800; padding: 0.3rem 0.75rem; border-radius: 999px; }
+    .rh-priv--safe { background: var(--t-grn-soft); color: var(--t-grn); border: 1px solid rgba(21,128,61,0.3); }
+    .rh-priv--hacked { background: var(--t-ros-soft); color: var(--t-ros); border: 1px solid rgba(190,18,60,0.45); }
+
+    .ctrl-group { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; align-items: center; }
+    .ctrl-lbl { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--t-muted); margin-right: 0.25rem; }
+    .chip-btn { padding: 0.36rem 0.76rem; border-radius: 8px; border: 1px solid var(--t-bdr-hi); background: var(--t-surface); color: var(--t-txt); font-family: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+    .chip-btn.is-active { background: var(--t-sky); border-color: var(--t-sky); color: #ffffff; }
+
+    .act-btn { padding: 0.55rem 1.02rem; border-radius: 9px; border: 1px solid var(--t-bdr-hi); background: var(--t-surface); color: var(--t-bright); font-family: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+    .act-btn--hammer { background: #be123c; border-color: #be123c; color: #ffffff; }
+    .act-btn--auto { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+    .act-btn--auto.is-running { background: #b45309; border-color: #b45309; }
+    .act-btn--ref { background: var(--t-grn-soft); border-color: rgba(21,128,61,0.35); color: var(--t-grn); }
+
+    .svg-box { background: var(--rh-canvas); border: 1px solid var(--t-bdr); border-radius: 12px; overflow: hidden; margin: 0.8rem 0; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; margin: 0.85rem 0; }
+    .metric { background: var(--t-surface); border: 1px solid var(--t-bdr); border-radius: 10px; padding: 0.6rem 0.75rem; min-width: 0; }
+    .metric-k { font-size: 0.69rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--t-muted); }
+    .metric-v { font-family: var(--t-mono); font-size: 0.92rem; font-weight: 700; color: var(--t-bright); margin-top: 0.15rem; word-break: break-word; }
+
+    .cap-meter { margin: 0.65rem 0 0.85rem; }
+    .cap-meter-top { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: var(--t-muted); margin-bottom: 0.25rem; }
+    .cap-track { position: relative; height: 14px; border-radius: 999px; background: var(--t-surface); border: 1px solid var(--t-bdr); overflow: hidden; }
+    .cap-fill { height: 100%; width: 98%; background: #0284c7; transition: width 0.25s, background 0.25s; }
+    .cap-thr { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #e11d48; }
+
+    html[data-theme="light"] .lab-card ul.event-log,
+    html[data-theme="dark"] .lab-card ul.event-log { list-style: none; margin: 0; padding: 0.65rem 0.85rem; background: #0b1120 !important; color: #f1f5f9 !important; border-radius: 10px; font-family: var(--t-mono); font-size: 0.74rem; line-height: 1.55; max-height: 165px; overflow-y: auto; }
+    html[data-theme="light"] .lab-card ul.event-log li,
+    html[data-theme="dark"] .lab-card ul.event-log li { color: #f1f5f9 !important; opacity: 1 !important; }
+    html[data-theme="light"] .lab-card ul.event-log li span,
+    html[data-theme="dark"] .lab-card ul.event-log li span { color: #94a3b8 !important; opacity: 1 !important; }
+    html[data-theme="light"] .lab-card ul.event-log li.rh-log-bad,
+    html[data-theme="dark"] .lab-card ul.event-log li.rh-log-bad { color: #fda4af !important; font-weight: 700; }
+    html[data-theme="light"] .lab-card ul.event-log li.rh-log-ok,
+    html[data-theme="dark"] .lab-card ul.event-log li.rh-log-ok { color: #6ee7b7 !important; }
+    html[data-theme="light"] .lab-card ul.event-log li.rh-log-warn,
+    html[data-theme="dark"] .lab-card ul.event-log li.rh-log-warn { color: #fcd34d !important; }
+
+    .callout { background: var(--t-card); border-left: 4px solid var(--t-sky); border-radius: 0 12px 12px 0; padding: 0.95rem 1.15rem; margin: 1.25rem 0; box-shadow: var(--t-shadow); font-size: 0.93rem; }
+    .callout--warn { border-left-color: var(--t-ros); }
+    .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .info-card { background: var(--t-card); border: 1px solid var(--t-bdr); border-radius: 14px; padding: 1.05rem 1.15rem; box-shadow: var(--t-shadow); }
+    .info-card p { margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--t-muted); }
+
+    table { width: 100%; border-collapse: collapse; background: var(--t-card); border: 1px solid var(--t-bdr); border-radius: 12px; overflow: hidden; font-size: 0.86rem; margin: 1rem 0; display: block; overflow-x: auto; }
+    th, td { padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--t-bdr); text-align: left; }
+    th { background: var(--t-surface); color: var(--t-bright); font-weight: 700; white-space: nowrap; }
+
+    .faq details { background: var(--t-card); border: 1px solid var(--t-bdr); border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 0.6rem; }
+    .faq summary { cursor: pointer; font-weight: 700; color: var(--t-bright); font-size: 0.95rem; }
+    .faq p { margin: 0.55rem 0 0; font-size: 0.9rem; color: var(--t-muted); }
+
+    .rel-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+    .rel-links a { text-decoration: none; font-size: 0.84rem; font-weight: 700; padding: 0.45rem 0.85rem; border-radius: 9px; border: 1px solid var(--t-bdr-hi); background: var(--t-card); color: var(--t-sky); }
+
+    @media (max-width: 820px) {
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .info-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .nav-links { display: none; }
+      .lab-card { padding: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mandatory EthicalAds Stickybox -->
+  <div id="ea-content" data-ea-publisher="ecrionixorg" data-ea-type="image" data-ea-style="stickybox" class="raised adaptive-css" data-ea-keywords="vlsi|semiconductor|electronics|engineering|rtl|asic"></div>
+
+  <header class="nav">
+    <div class="nav-in">
+      <a href="/" class="brand">Ecrioni<span>X</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/topics/">Topics</a>
+        <a href="/tools/sram-vs-dram/">SRAM vs DRAM</a>
+        <a href="/topics/cosmic-rays-single-event-upsets/">Cosmic Ray SEU</a>
+        <a href="/videos/">Videos</a>
+      </nav>
+      <button type="button" class="theme-btn" id="themeToggleBtn" aria-label="Toggle theme">&#127769;</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="bc"><a href="/">Home</a> &middot; <a href="/topics/">Topics</a> &middot; <span>Rowhammer DRAM Attack</span></div>
+    <span class="eyebrow">Hardware Security &bull; DRAM Physics &bull; Interactive Lab</span>
+    <h1><span>Rowhammer:</span> How Reading One Row of RAM Hacks Another</h1>
+    <p class="lead">
+      You never write to the victim address. You never touch a permission check. You simply <strong>open and close the neighboring DRAM row</strong> tens of thousands of times inside a single 64&nbsp;ms refresh window — until microscopic capacitor charge leaks across silicon and flips <code>admin = 0</code> into <code>admin = 1</code>.
+    </p>
+
+    <!-- ═══════════════ INTERACTIVE LAB ═══════════════ -->
+    <section class="lab-card" aria-label="Interactive Rowhammer DRAM Simulator">
+      <div class="lab-top">
+        <div class="lab-title">Live 1T1C DRAM Disturbance Simulator (Row N Victim Byte)</div>
+        <div id="rh-priv" class="rh-priv rh-priv--safe">INTACT — admin = 0 (USER)</div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-lbl">Attack Pattern:</span>
+        <button type="button" class="chip-btn is-active" data-rh-mode="double">Double-Sided (Rows N&minus;1 &amp; N+1)</button>
+        <button type="button" class="chip-btn" data-rh-mode="single">Single-Sided (Row N&minus;1)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-lbl">Defense:</span>
+        <button type="button" class="chip-btn is-active" data-rh-mit="none">None (DDR3 64 ms)</button>
+        <button type="button" class="chip-btn" data-rh-mit="refresh2x">2&times; Refresh (32 ms)</button>
+        <button type="button" class="chip-btn" data-rh-mit="trr">TRR (Target Row Refresh)</button>
+        <button type="button" class="chip-btn" data-rh-mit="ecc">SECDED ECC</button>
+      </div>
+
+      <div class="ctrl-group">
+        <button type="button" class="act-btn act-btn--hammer" id="rh-btn-step">&#9889; Hammer +10,000 ACT</button>
+        <button type="button" class="act-btn act-btn--auto" id="rh-btn-auto">&#9654; Auto-Hammer Attack</button>
+        <button type="button" class="act-btn act-btn--ref" id="rh-btn-refresh">&#8635; t_REF Refresh</button>
+        <button type="button" class="act-btn" id="rh-btn-reset">Reset Array</button>
+      </div>
+
+      <div id="rh-dram-svg" class="svg-box"></div>
+
+      <div class="cap-meter">
+        <div class="cap-meter-top">
+          <span>Weakest Cell Capacitor Charge (Bit 0 &bull; anti-cell storing <code>0</code> as high voltage)</span>
+          <span id="rh-weak-pct">98% VDD</span>
+        </div>
+        <div class="cap-track">
+          <div id="rh-cap-fill" class="cap-fill"></div>
+          <div class="cap-thr" title="Sense amplifier trip threshold = 50% VDD"></div>
+        </div>
+        <div style="font-size:0.74rem;color:var(--t-muted);margin-top:0.2rem">Red marker at 50% = Sense Amplifier trip threshold (<code>V_DD / 2</code>). Drop below 50% &rarr; bit flips!</div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric"><div class="metric-k">Activations (ACT/PRE)</div><div class="metric-v" id="rh-act-count">0</div></div>
+        <div class="metric"><div class="metric-k">Refresh Window</div><div class="metric-v" id="rh-win-time">0.0 / 64 ms</div></div>
+        <div class="metric"><div class="metric-k">Victim Row N Byte</div><div class="metric-v" id="rh-byte-val">0000 1000 (0x08)</div></div>
+        <div class="metric"><div class="metric-k">TRR / ECC Stats</div><div class="metric-v" id="rh-ecc-cnt">0 fixed / 0 DUE</div></div>
+      </div>
+      <div style="font-size:0.78rem;color:var(--t-muted);margin:-0.35rem 0 0.7rem">
+        Active flipped bits: <strong id="rh-flip-cnt">0</strong> &middot; TRR targeted refreshes fired: <strong id="rh-trr-cnt">0</strong>
+      </div>
+
+      <ul id="rh-event-log" class="event-log" aria-live="polite"></ul>
+    </section>
+
+    <div class="callout">
+      <strong>Try this experiment:</strong> Click <em>Auto-Hammer Attack</em> with <strong>None (DDR3 64 ms)</strong> and watch Bit&nbsp;0 flip <code>admin = 0 &rarr; 1</code> in ~70k double-sided activations. Then switch to <strong>TRR</strong> (targeted refreshes keep <code>admin = 0</code>) or <strong>SECDED ECC</strong>: immediate single-bit scrubbing heals Bit&nbsp;0 and Bit&nbsp;3 one at a time — whereas in real systems, <strong>2 simultaneous flips in the same word before scrubbing</strong> exceed Hamming SECDED and trigger a DUE/crash!
+    </div>
+
+    <h2>1. The Physics Inside a 1T1C DRAM Cell</h2>
+    <p>
+      Unlike 6-transistor SRAM, modern DRAM packs <strong>one tiny access transistor + one microscopic capacitor (1T1C)</strong> per bit — roughly 20&ndash;30&nbsp;fF of capacitance squeezed tightly beside billions of neighbors. Because capacitors naturally leak charge, the memory controller must refresh every row roughly every <strong>64&nbsp;ms</strong> (<code>t_REFW</code>, via 8,192 distributed <code>t_REFI = 7.8&nbsp;&micro;s</code> commands in DDR3/DDR4).
+    </p>
+    <div class="info-grid">
+      <div class="info-card">
+        <h3>Why Neighbor Toggling Leaks Charge</h3>
+        <p>Toggling an aggressor wordline rapidly pumps electromagnetic fields across the ultra-thin silicon/dielectric spacing, increasing <strong>subthreshold &amp; GIDL leakage</strong>, capacitive wordline coupling, and trap-assisted charge transfer out of adjacent victim capacitors.</p>
+      </div>
+      <div class="info-card">
+        <h3>True-Cells vs Anti-Cells (0&rarr;1 &amp; 1&rarr;0)</h3>
+        <p>Not every <code>1</code> is stored as high voltage! DRAM vendors mix <strong>true-cells</strong> (charged = <code>1</code>) and <strong>anti-cells</strong> (charged = <code>0</code>) across subarrays. Charge loss flips a true-cell <code>1 &rarr; 0</code> and an anti-cell <code>0 &rarr; 1</code> — both happen in real hardware.</p>
+      </div>
+    </div>
+
+    <h2>2. Real-World Rowhammer Timeline</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Year</th><th>Milestone</th><th>Why It Shocked the Industry</th></tr></thead>
+        <tbody>
+          <tr><td><strong>2014</strong></td><td>Kim et al. (CMU / Intel, ISCA 2014)</td><td>Demonstrated bit flips on &gt;85% of tested DDR3 modules with as few as ~139k activations inside 64&nbsp;ms.</td></tr>
+          <tr><td><strong>2015</strong></td><td>Google Project Zero (Mark Seaborn)</td><td>Turned pure physics into real exploits: escaped Chrome NaCl sandbox and gained Linux kernel root via page-table bit flips.</td></tr>
+          <tr><td><strong>2016</strong></td><td>Drammer (Android / ARM)</td><td>Proved Rowhammer works even on mobile LPDDR phones without needing cache-flush instructions (<code>clflush</code>).</td></tr>
+          <tr><td><strong>2020</strong></td><td>TRRespass (VU Amsterdam)</td><td>Bypassed in-DRAM Target Row Refresh (TRR) on modern DDR4 DIMMs using many-sided hammering patterns.</td></tr>
+          <tr><td><strong>2021</strong></td><td>Half-Double &amp; Blacksmith</td><td>Showed distance-2 disturbance effects and non-uniform fuzzing patterns that defeated fixed-window TRR trackers.</td></tr>
+          <tr><td><strong>2023+</strong></td><td>DDR5 RFM &amp; JEDEC PRAC</td><td>Moved toward controller-coordinated Refresh Management (RFM) and Per-Row Activation Counting (PRAC) to count every row accurately.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Comparing Hardware Defenses</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Mitigation</th><th>How It Works</th><th>Area / Power Cost</th><th>Stops Modern Rowhammer?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>2&times; Refresh (32 ms)</strong></td><td>Refreshes capacitors twice as often</td><td>Higher refresh power &amp; latency stalls</td><td><strong>Partial</strong> — modern cells flip in &lt;10k&ndash;50k ACTs.</td></tr>
+          <tr><td><strong>In-DRAM TRR</strong></td><td>Samples hot rows &amp; refreshes neighbors</td><td>Small counter table inside DRAM</td><td><strong>Bypassable</strong> — defeated by Blacksmith / Half-Double.</td></tr>
+          <tr><td><strong>SECDED ECC</strong></td><td>Corrects 1-bit errors, detects 2-bit errors</td><td>+12.5% extra DRAM chips (72-bit DIMM)</td><td><strong>Partial</strong> — multi-bit flips bypass correction (DUE).</td></tr>
+          <tr><td><strong>DDR5 RFM / PRAC</strong></td><td>Explicit per-row counters + extra refresh slots</td><td>Higher silicon overhead per bank</td><td><strong>Strongest</strong> standard defense deployed today.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--warn">
+      <strong>Architectural takeaway for VLSI engineers:</strong> Security is no longer just software permissions or cryptography — <strong>physical layout spacing, dielectric leakage, and refresh timing</strong> directly enforce OS isolation. Every new DRAM node shrinks capacitance while squeezing wordlines closer together.
+    </div>
+
+    <h2>Frequently Asked Questions</h2>
+    <div class="faq">
+      <details><summary>What is Rowhammer in DRAM memory?</summary><p>Rowhammer is a DRAM disturbance phenomenon where repeatedly opening and closing (activating/precharging) one or two aggressor rows inside a 64&nbsp;ms refresh window causes charge to leak out of capacitors in an adjacent victim row, flipping stored bits without ever writing to the victim row.</p></details>
+      <details><summary>Why is double-sided Rowhammer much stronger than single-sided?</summary><p>Double-sided hammering brackets victim Row&nbsp;N between aggressor Rows&nbsp;N&minus;1 and&nbsp;N+1, alternating activations on both sides so capacitors experience disturbance from both adjacent wordlines simultaneously.</p></details>
+      <details><summary>Can Rowhammer flip a 0 to a 1 if capacitors only lose charge?</summary><p>Yes. Real DRAM chips mix true-cells (charged = <code>1</code>) and anti-cells (charged = <code>0</code>). Losing charge below <code>V_DD/2</code> flips a true-cell <code>1 &rarr; 0</code> and an anti-cell <code>0 &rarr; 1</code>.</p></details>
+      <details><summary>Does doubling the DRAM refresh rate (32 ms) completely stop Rowhammer?</summary><p>No. It halves the time available between refreshes, helping older chips, but sub-1x&nbsp;nm DRAM cells can flip in fewer than 10,000&ndash;50,000 activations — easily inside 32&nbsp;ms.</p></details>
+      <details><summary>Why didn&rsquo;t Target Row Refresh (TRR) permanently fix Rowhammer?</summary><p>Many TRR designs track only a small table of hot rows using fixed sampling windows. Non-uniform, many-sided patterns (TRRespass 2020, Blacksmith 2021) evade or evict those trackers while crossing the disturbance threshold.</p></details>
+      <details><summary>How does DDR5 defend against Rowhammer better than DDR3/DDR4?</summary><p>DDR5 adds Refresh Management (RFM) commands so the controller grants extra refresh cycles under heavy activation rates, alongside on-die ECC and JEDEC Per-Row Activation Counting (PRAC).</p></details>
+    </div>
+
+    <div class="rel-links">
+      <a href="/tools/sram-vs-dram/">SRAM vs DRAM Lab &rarr;</a>
+      <a href="/topics/cosmic-rays-single-event-upsets/">Cosmic Rays &amp; SEU Lab &rarr;</a>
+      <a href="/topics/memory-wall-cpu-stalls/">The Memory Wall &rarr;</a>
+      <a href="/topics/74hc595-shift-register/">74HC595 Shift Register Teardown &rarr;</a>
+      <a href="/topics/">All Topics &rarr;</a>
+    </div>
+
+    <!-- Mandatory In-Content EthicalAds Safe Container -->
+    <div class="ad-safe-container" style="margin:2.5rem 0; display:flex; justify-content:center;">
+      <div id="page-content-ad" data-ea-publisher="ecrionixorg" data-ea-type="image" class="raised adaptive-css" data-ea-keywords="vlsi|semiconductor|electronics|engineering|rtl|asic"></div>
+    </div>
+  </main>
+
+  <footer></footer>
+
+  <script src="./rowhammer-lab.js?v=1"></script>
+  <script defer src="/assets/theme-toggle.js?v=4"></script>
+  <script src="/cookie-consent.js"></script>
+  <script defer src="/assets/ad-manager.js"></script>
+</body>
+</html>
