@@ -2309,7 +2309,10 @@
     <button id="compare-btn" class="btn" onclick="compareSimulators()" title="Run same code on two simulators/versions and compare output">⇄ Compare</button>
     <button id="sv-demo-btn" class="btn" onclick="loadSVDemo()" title="Load SystemVerilog demo (auto-selects Verilator v5.054)">SV Demo</button>
     <button id="gen-tb-btn" class="btn" onclick="generateTestbench()" title="Auto-generate a testbench (tb.v) from the active module">⚡ Gen TB</button>
-    <button id="share-btn" class="btn" onclick="shareProjectLink()" title="Copy an instant shareable link (no login required)">🔗 Share</button>
+    <button id="quick-share-btn" class="btn" onclick="shareProjectLink()" title="Copy an instant shareable link (no login required)">🔗 Share</button>
+    <button id="save-proj-btn" class="btn" onclick="saveLocalProject()" title="Save workspace locally in browser">💾 Save</button>
+    <button id="load-proj-btn" class="btn" onclick="loadLocalProjectPrompt()" title="Load a locally saved workspace">📂 Load</button>
+    <button id="dl-bundle-btn" class="btn" onclick="downloadProjectBundle()" title="Download all project files as a single .sv bundle">⬇ .sv</button>
     
     <button id="lint-btn" class="btn" onclick="runLint()" title="Analyze RTL with Verilator Linter">
       <span id="lint-label">⚡ Lint</span>
@@ -3545,7 +3548,7 @@ function shareProjectLink(){
     const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const url = window.location.origin + window.location.pathname + '#share=' + b64;
     history.replaceState(null, '', '#share=' + b64);
-    const btn = document.getElementById('share-btn');
+    const btn = document.getElementById('quick-share-btn');
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(url).then(()=>{
         if(btn){ const o = btn.textContent; btn.textContent = '✓ Link Copied'; setTimeout(()=>{ btn.textContent = o; }, 2000); }
@@ -3573,7 +3576,7 @@ function loadSharedFromHash(){
     if(data && Array.isArray(data.f) && data.f.length){
       files = data.f.map(x => ({ name: x.n || 'design.v', code: x.c || '' }));
       activeFile = 0;
-      if(typeof renderTabs === 'function') renderTabs();
+      if(typeof renderFileTabs === 'function') renderFileTabs();
       if(ed){ ed.value = files[0].code; updateHighlight(); updateLines(); }
       const simSel = document.getElementById('simulator-select');
       if(simSel && data.s){ simSel.value = data.s; onSimulatorChange(); }
@@ -3669,7 +3672,7 @@ function generateTestbench(){
     files.push({ name: 'tb.v', code: tbCode });
     activeFile = files.length - 1;
   }
-  if(typeof renderTabs === 'function') renderTabs();
+  if(typeof renderFileTabs === 'function') renderFileTabs();
   if(ed){ ed.value = tbCode; updateHighlight(); updateLines(); }
   setStatus('ok', `Generated tb.v for ${modName}`);
   const con = document.getElementById('console');
@@ -3712,11 +3715,85 @@ endmodule`}
   ];
   files = svFiles;
   activeFile = 0;
-  if(typeof renderTabs === 'function') renderTabs();
+  if(typeof renderFileTabs === 'function') renderFileTabs();
   if(ed) { ed.value = files[0].code; updateHighlight(); updateLines(); }
   const simSel = document.getElementById('simulator-select');
   if(simSel){ simSel.value = 'verilator'; onSimulatorChange(); }
   setStatus('ok', 'SV Demo loaded (Verilator v5.054)');
+}
+
+const ECX_PROJECTS_KEY = 'ecrionix_saved_verilog_projects_v1';
+
+function _getSavedProjects(){
+  try{ return JSON.parse(localStorage.getItem(ECX_PROJECTS_KEY) || '{}') || {}; }
+  catch(e){ return {}; }
+}
+
+function saveLocalProject(){
+  files[activeFile].code = ed.value;
+  const saved = _getSavedProjects();
+  const defName = (files[0] && files[0].name ? files[0].name.replace(/\.(v|sv)$/i,'') : 'project');
+  const name = prompt('Save project as:', defName);
+  if(!name || !name.trim()) return;
+  const key = name.trim();
+  const simSel = document.getElementById('simulator-select');
+  const verSel = document.getElementById('sim-version-select');
+  saved[key] = {
+    files: files.map(f => ({ name: f.name, code: f.code })),
+    simulator: (simSel && simSel.value) || 'iverilog',
+    version: (verSel && verSel.value) || 'default',
+    savedAt: new Date().toISOString()
+  };
+  localStorage.setItem(ECX_PROJECTS_KEY, JSON.stringify(saved));
+  setStatus('ok', `Saved "${key}" locally`);
+  const con = document.getElementById('console');
+  if(con) con.innerHTML = `<span class="ok">// Saved project "${esc(key)}" (${files.length} file${files.length>1?'s':''}) in browser storage.\n</span>`;
+}
+
+function loadLocalProjectPrompt(){
+  const saved = _getSavedProjects();
+  const names = Object.keys(saved);
+  if(!names.length){
+    setStatus('err', 'No saved projects yet');
+    alert('No saved projects found yet. Click "Save" first to store a workspace in your browser.');
+    return;
+  }
+  const choice = prompt('Saved projects:\n' + names.map((n,i) => `${i+1}. ${n}`).join('\n') + '\n\nEnter project number or name:');
+  if(!choice || !choice.trim()) return;
+  const idx = parseInt(choice.trim(), 10);
+  const key = (!isNaN(idx) && idx >= 1 && idx <= names.length) ? names[idx-1] : choice.trim();
+  const proj = saved[key];
+  if(!proj || !Array.isArray(proj.files) || !proj.files.length){
+    setStatus('err', `Project "${key}" not found`);
+    return;
+  }
+  files = proj.files.map(f => ({ name: f.name, code: f.code }));
+  activeFile = 0;
+  if(typeof renderFileTabs === 'function') renderFileTabs();
+  if(ed){ ed.value = files[0].code; updateHighlight(); updateLines(); }
+  const simSel = document.getElementById('simulator-select');
+  if(simSel && proj.simulator){ simSel.value = proj.simulator; onSimulatorChange(); }
+  const verSel = document.getElementById('sim-version-select');
+  if(verSel && proj.version){
+    setTimeout(()=>{ if(Array.from(verSel.options).some(o=>o.value===proj.version)) verSel.value = proj.version; }, 200);
+  }
+  setStatus('ok', `Loaded "${key}"`);
+  const con = document.getElementById('console');
+  if(con) con.innerHTML = `<span class="ok">// Loaded saved project "${esc(key)}" (${files.length} file${files.length>1?'s':''}).\n</span>`;
+}
+
+function downloadProjectBundle(){
+  files[activeFile].code = ed.value;
+  const bundle = files.map(f => `// ── FILE: ${f.name} ──\n${f.code}`).join('\n\n') + '\n';
+  const blob = new Blob([bundle], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  const base = (files[0] && files[0].name ? files[0].name.replace(/\.(v|sv)$/i,'') : 'ecrionix_project');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${base}_bundle.sv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  setStatus('ok', `Downloaded ${base}_bundle.sv`);
 }
 window.addEventListener('DOMContentLoaded', loadSimulatorVersions);
 
@@ -5356,7 +5433,7 @@ function shareCode(){
     bytes.forEach(b => { bin += String.fromCharCode(b); });
     const encoded = btoa(bin);
     const url = location.origin + location.pathname + '?c=' + encodeURIComponent(encoded);
-    const btn = document.getElementById('share-btn');
+    const btn = document.getElementById('quick-share-btn');
     const flashCopied = () => {
       if(btn){
         btn.classList.add('copied');
