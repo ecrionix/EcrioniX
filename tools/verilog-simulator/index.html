@@ -7155,7 +7155,7 @@ function _estCellTransistors(cellName){
   if(/and3|or3/.test(n)) return 8;
   if(/nand2|nor2|\$_nand|\$_nor/.test(n)) return 4;
   if(/and2|or2|\$_and|\$_or|\$and|\$or/.test(n)) return 6;
-  if(/a21|o21|a22|o22|aoi|oai/.test(n)) return 10;
+  if(/a\d\d|o\d\d|aoi|oai/.test(n)) return 8;
   if(/add|sub|alu|mul/.test(n)) return 28;
   return 6;
 }
@@ -7163,7 +7163,7 @@ function _estCellTransistors(cellName){
 function _parseSiliconReport(report, source, code){
   const modMatch = (code || '').match(/\bmodule\s+(\w+)/);
   const modName = modMatch ? modMatch[1] : 'design';
-  let cells = 0, wires = 0, seqEls = 0, rawAreaUm2 = null;
+  let cells = 0, wires = 0, seqEls = 0, seqAreaUm2 = null, rawAreaUm2 = null;
   const breakdown = [];
   let inCells = false;
   for(const raw of (report || '').split('\n')){
@@ -7175,7 +7175,7 @@ function _parseSiliconReport(report, source, code){
     const am = line.match(/Chip area for[^:]*:\s*([\d.]+)/i);
     if(am){ rawAreaUm2 = parseFloat(am[1]); continue; }
     const sm = line.match(/sequential elements:\s*([\d.]+)/i);
-    if(sm){ seqEls = Math.round(parseFloat(sm[1])); continue; }
+    if(sm){ seqAreaUm2 = parseFloat(sm[1]); continue; }
     const clSky = line.match(/^\s+(sky130_fd_sc_hd__\S+)\s+(\d+)\s*$/);
     const clGen = line.match(/^\s+([A-Za-z$_][A-Za-z0-9$_]*)\s+(\d+)\s*$/);
     const cl = clSky || (inCells ? clGen : null);
@@ -7183,7 +7183,7 @@ function _parseSiliconReport(report, source, code){
       const nm = cl[1], cnt = parseInt(cl[2], 10);
       if(cnt > 0 && !/^(module|wire|port|public|bits|memories|processes|cells|area)$/i.test(nm)){
         breakdown.push({ name: nm, count: cnt, trEach: _estCellTransistors(nm) });
-        if(seqEls === 0 && /dff|df[rsx]|latch/i.test(nm)) seqEls += cnt;
+        if(/df(r|s|x|f|tp|bp|bb)|sdff|dff|dlatch|dl(xtp|xtn|rtp)|latch/i.test(nm)) seqEls += cnt;
       }
     }
   }
@@ -7194,7 +7194,7 @@ function _parseSiliconReport(report, source, code){
   } else if(cells > 0){
     transistors = Math.max(0, cells - seqEls) * 6 + seqEls * 24;
   }
-  return { modName, source, cells, wires, seqEls, rawAreaUm2, transistors, cellBreakdown: breakdown };
+  return { modName, source, cells, wires, seqEls, seqAreaUm2, rawAreaUm2, transistors, cellBreakdown: breakdown };
 }
 
 function _computeSiliconMetrics(st, nodeKey){
@@ -7307,7 +7307,7 @@ function renderSiliconScale(){
       <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:0.65rem 0.75rem;">
         <div style="font-size:0.65rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Flip-Flops</div>
         <div style="font-family:'JetBrains Mono',monospace;font-size:1.35rem;font-weight:800;color:var(--teal,#2dd4bf);">${st.seqEls.toLocaleString()}</div>
-        <div style="font-size:0.64rem;color:var(--text-muted);">sequential cells</div>
+        <div style="font-size:0.64rem;color:var(--text-muted);">${st.seqAreaUm2 ? st.seqAreaUm2.toFixed(1) + ' µm² seq area' : 'sequential cells'}</div>
       </div>
       <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:0.65rem 0.75rem;">
         <div style="font-size:0.65rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Silicon Area (${esc(m.node.short)})</div>
