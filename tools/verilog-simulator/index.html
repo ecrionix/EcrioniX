@@ -2305,6 +2305,9 @@
     <select id="sim-version-select" title="Select simulator version" style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:600;color:var(--teal,#2dd4bf);background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.28);padding:0.24rem 0.45rem;border-radius:6px;cursor:pointer;">
       <option value="default">default</option>
     </select>
+    <span id="server-status-dot" title="Simulation server status" style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:600;color:#fbbf24;padding:0.2rem 0.45rem;border-radius:999px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.28);white-space:nowrap;">🟡 Waking...</span>
+    <button id="compare-btn" class="btn" onclick="compareSimulators()" title="Run same code on two simulators/versions and compare output">⇄ Compare</button>
+    <button id="sv-demo-btn" class="btn" onclick="loadSVDemo()" title="Load SystemVerilog demo (auto-selects Verilator v5.054)">SV Demo</button>
     
     <button id="lint-btn" class="btn" onclick="runLint()" title="Analyze RTL with Verilator Linter">
       <span id="lint-label">⚡ Lint</span>
@@ -2455,6 +2458,7 @@
         <button class="out-tab" id="tab-learning" onclick="switchTab('learning', this)">Learning Mode</button>
       </div>
       <div style="display:flex;align-items:center;gap:0.35rem">
+        <button class="btn btn-xs" id="btn-copy-console" onclick="copyConsoleWithVersion()" title="Copy console output with simulator &amp; version header">📋 Copy + Version</button>
         <button class="btn btn-xs btn-icon-only" id="btn-maximize-output" onclick="toggleMaximizeOutput()" title="Maximize / Restore Output Panel">⤢</button>
         <button class="btn btn-xs" onclick="clearCurrentPanel()" title="Clear active output">Clear</button>
       </div>
@@ -3413,21 +3417,45 @@ function updateSimVersionBadge(){
     opt.textContent = v.label || `v${v.version}`;
     verSel.appendChild(opt);
   });
-  if(list.some(v => v.id === prev)) verSel.value = prev;
+  if(list.some(v => v.id === prev) && prev !== 'default'){
+    verSel.value = prev;
+  } else if(sim === 'verilator' && list.some(v => v.id === '5.054')){
+    verSel.value = '5.054';
+  }
 }
 
 function onSimulatorChange(){
   updateSimVersionBadge();
 }
 
+function setServerStatus(online, msg){
+  const dot = document.getElementById('server-status-dot');
+  if(!dot) return;
+  if(online){
+    dot.textContent = '🟢 Online';
+    dot.style.color = '#4ade80';
+    dot.style.background = 'rgba(74,222,128,0.1)';
+    dot.style.borderColor = 'rgba(74,222,128,0.3)';
+    dot.title = msg || 'Simulation server online';
+  } else {
+    dot.textContent = '🟡 Waking...';
+    dot.style.color = '#fbbf24';
+    dot.style.background = 'rgba(251,191,36,0.1)';
+    dot.style.borderColor = 'rgba(251,191,36,0.28)';
+    dot.title = msg || 'Simulation server is waking up';
+  }
+}
+
+let _verRetryDone = false;
 async function loadSimulatorVersions(){
-  const badge = document.getElementById('sim-version-badge');
+  const badge = document.getElementById('sim-version-select');
   try{
     const res = await fetch(VERSIONS_API);
-    if(!res.ok) return;
+    if(!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     simulatorVersions = data;
     updateSimVersionBadge();
+    setServerStatus(true, 'Simulation server online');
     const iv = data.simulators && data.simulators.iverilog;
     const vl = (data.simulators && data.simulators.verilator) || (data.tools && data.tools.verilator);
     const yo = data.tools && data.tools.yosys;
@@ -3437,8 +3465,111 @@ async function loadSimulatorVersions(){
     if(yo && yo.version && yo.version !== 'unavailable') parts.push(`Yosys v${yo.version}`);
     if(badge && parts.length) badge.title = 'Installed EDA tools: ' + parts.join(' | ');
   }catch(e){
-    // Silently keep default label while backend wakes up
+    setServerStatus(false, 'Simulation server waking up — will retry automatically');
+    if(!_verRetryDone){
+      _verRetryDone = true;
+      setTimeout(loadSimulatorVersions, 8000);
+    }
   }
+}
+
+function copyConsoleWithVersion(){
+  const con = document.getElementById('console');
+  const btn = document.getElementById('btn-copy-console');
+  if(!con) return;
+  const text = (con.innerText || con.textContent || '').trim();
+  if(!text) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>{
+      if(btn){ const o = btn.textContent; btn.textContent = '✓ Copied'; setTimeout(()=>{ btn.textContent = o; }, 1600); }
+    }).catch(()=>{});
+  }
+}
+
+async function compareSimulators(){
+  files[activeFile].code = ed.value;
+  const code = files.map(f=>f.code).join('\n\n').replace(/\s+$/,'');
+  if(!code.trim()){setStatus('err','No code');return;}
+  const simSel = document.getElementById('simulator-select');
+  const curSim = (simSel && simSel.value) || 'iverilog';
+  const pair = curSim === 'verilator'
+    ? [{ simulator:'verilator', version:'default', label:'Verilator (system)' }, { simulator:'verilator', version:'5.054', label:'Verilator v5.054' }]
+    : [{ simulator:'iverilog', version:'default', label:'Icarus Verilog' }, { simulator:'verilator', version:'5.054', label:'Verilator v5.054' }];
+  const btn = document.getElementById('compare-btn');
+  if(btn) btn.disabled = true;
+  setStatus('run', 'Comparing...');
+  const con = document.getElementById('console');
+  con.innerHTML = `<span class="info">⇄ Comparing ${esc(pair[0].label)} vs ${esc(pair[1].label)}...\n</span>`;
+  try{
+    const runOne = async (cfg) => {
+      const t = Date.now();
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, simulator: cfg.simulator, version: cfg.version })
+      });
+      const d = await res.json();
+      return { cfg, d, ms: ((Date.now() - t)/1000).toFixed(2) + 's' };
+    };
+    const [a, b] = await Promise.all([runOne(pair[0]), runOne(pair[1])]);
+    const fmt = (r) => {
+      const ver = r.d.simulator_version ? ` v${r.d.simulator_version}` : '';
+      const status = r.d.success ? 'PASS' : 'FAIL';
+      const body = r.d.success ? (r.d.stdout || '(no $display output)') : (r.d.stderr || r.d.stdout || 'Error');
+      return `<span class="${r.d.success?'ok':'err'}">── ${esc(r.cfg.label)}${esc(ver)} • ${status} • ${r.ms} ──\n</span>${esc(body.trim())}\n\n`;
+    };
+    const sameOut = (a.d.success === b.d.success) && ((a.d.stdout || '').trim() === (b.d.stdout || '').trim());
+    con.innerHTML = `<span class="info">[Compare Result: ${sameOut ? 'IDENTICAL stdout' : 'DIFF detected'}]\n\n</span>` + fmt(a) + fmt(b);
+    setStatus(a.d.success && b.d.success ? 'ok' : 'err', `Compared (${a.ms} / ${b.ms})`);
+  }catch(e){
+    con.innerHTML = `<span class="err">Compare failed: ${esc(e.message || String(e))}</span>`;
+    setStatus('err', 'Compare error');
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
+function loadSVDemo(){
+  const svFiles = [
+    {name:'sv_fsm.sv', code:
+`typedef enum logic [1:0] { IDLE, RUN, DONE } state_t;
+
+module sv_demo(input logic clk, rst_n, start, output state_t state);
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) state <= IDLE;
+    else case (state)
+      IDLE: if (start) state <= RUN;
+      RUN:  state <= DONE;
+      DONE: state <= IDLE;
+      default: state <= IDLE;
+    endcase
+  end
+endmodule`},
+    {name:'tb_sv.sv', code:
+`module tb;
+  logic clk = 0, rst_n = 0, start = 0;
+  state_t state;
+  sv_demo uut(.clk(clk), .rst_n(rst_n), .start(start), .state(state));
+  always #5 clk = ~clk;
+  initial begin
+    $dumpfile("dump.vcd"); $dumpvars(0, tb);
+    #12 rst_n = 1;
+    #10 start = 1;
+    #10 start = 0;
+    #30;
+    assert (state == DONE || state == IDLE) else $error("Unexpected state!");
+    $display("SV FSM complete: final state = %0d", state);
+    $finish;
+  end
+endmodule`}
+  ];
+  files = svFiles;
+  activeFile = 0;
+  if(typeof renderTabs === 'function') renderTabs();
+  if(ed) { ed.value = files[0].code; updateHighlight(); updateLines(); }
+  const simSel = document.getElementById('simulator-select');
+  if(simSel){ simSel.value = 'verilator'; onSimulatorChange(); }
+  setStatus('ok', 'SV Demo loaded (Verilator v5.054)');
 }
 window.addEventListener('DOMContentLoaded', loadSimulatorVersions);
 
