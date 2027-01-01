@@ -2266,8 +2266,8 @@
     .trace-sig-meta { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.62rem; flex-shrink: 0; color: var(--text-muted); }
     .trace-mini-w { color: var(--rose); font-weight: 700; }
     .trace-mini-r { color: var(--teal); font-weight: 700; }
-    .trace-results { flex: 1; overflow-y: auto; padding: 0.75rem 0.9rem; min-width: 0; display: flex; flex-direction: column; gap: 0.7rem; }
-    .trace-head-card { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: wrap; padding: 0.55rem 0.75rem; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-surface); }
+    .trace-results { flex: 1; min-height: 0; overflow-y: auto; padding: 0.75rem 0.9rem; min-width: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+    .trace-head-card { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: wrap; padding: 0.55rem 0.75rem; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-surface); }
     .trace-sig-title { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; color: var(--text-bright); }
     .trace-badges { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
     .trace-chip { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; padding: 0.14rem 0.45rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); }
@@ -2278,13 +2278,13 @@
     .trace-chip.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
     .trace-chip.err { color: var(--rose); border-color: rgba(244, 63, 94, 0.48); background: rgba(244, 63, 94, 0.13); }
     .trace-chip.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.38); background: rgba(52, 211, 153, 0.1); }
-    .trace-group { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--bg-panel); }
+    .trace-group { flex-shrink: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--bg-panel); }
     .trace-group-head { display: flex; align-items: center; justify-content: space-between; padding: 0.34rem 0.65rem; background: var(--bg-surface); border-bottom: 1px solid var(--border); font-size: 0.69rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
-    .trace-row { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.32rem 0.65rem; border-bottom: 1px solid var(--border); cursor: pointer; font-family: var(--font-mono); font-size: 0.73rem; transition: background 0.12s; }
+    .trace-row { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.34rem 0.65rem; border-bottom: 1px solid var(--border); cursor: pointer; font-family: var(--font-mono); font-size: 0.73rem; transition: background 0.12s; }
     .trace-row:last-child { border-bottom: none; }
     .trace-row:hover { background: var(--sky-glow); }
     .trace-loc { color: var(--sky); font-weight: 700; flex-shrink: 0; min-width: 96px; }
-    .trace-kind { font-size: 0.6rem; font-weight: 700; padding: 0.06rem 0.3rem; border-radius: 3px; flex-shrink: 0; text-transform: uppercase; background: var(--bg-surface); color: var(--text-muted); border: 1px solid var(--border); }
+    .trace-kind { font-family: var(--font-mono); font-variant-ligatures: none; font-size: 0.6rem; font-weight: 700; padding: 0.06rem 0.32rem; border-radius: 3px; flex-shrink: 0; text-transform: uppercase; background: var(--bg-surface); color: var(--text-muted); border: 1px solid var(--border); }
     .trace-kind.writer { color: var(--rose); border-color: rgba(244,63,94,0.3); }
     .trace-kind.reader { color: var(--teal); border-color: rgba(45,212,191,0.35); }
     .trace-kind.port { color: var(--purple); border-color: rgba(167,139,250,0.35); }
@@ -9728,9 +9728,21 @@ function renderTraceSignalList() {
 }
 
 function _highlightTraceSig(code, sigName) {
-  const safe = esc(code);
+  const masked = _stripVerilogKeepingLines(code);
   const re = new RegExp(`(?<![A-Za-z0-9_$])(${_escapeRegExp(sigName)})(?![A-Za-z0-9_$])`, 'g');
-  return safe.replace(re, '<mark class="trace-hl">$1</mark>');
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = re.exec(masked)) !== null) {
+    // Skip .portName( matches so .count(count) only highlights the connected signal
+    const before = masked.slice(0, m.index);
+    const after = masked.slice(m.index + m[1].length);
+    if (/\.\s*$/.test(before) && /^\s*\(/.test(after)) continue;
+    out += esc(code.slice(last, m.index)) + '<mark class="trace-hl">' + esc(code.slice(m.index, m.index + m[1].length)) + '</mark>';
+    last = m.index + m[1].length;
+  }
+  out += esc(code.slice(last));
+  return out;
 }
 
 function renderTraceResult(res) {
@@ -9863,10 +9875,16 @@ function jumpToTraceLocation(fileIdx, lineNum, sigName) {
   let selStart = lineStart;
   let selEnd = lineStart + lineStr.length;
   if (sigName) {
-    const m = new RegExp(`(?<![A-Za-z0-9_$])(${_escapeRegExp(sigName)})(?![A-Za-z0-9_$])`).exec(lineStr);
-    if (m) {
+    const maskedLine = _stripVerilogKeepingLines(lineStr);
+    const re = new RegExp(`(?<![A-Za-z0-9_$])(${_escapeRegExp(sigName)})(?![A-Za-z0-9_$])`, 'g');
+    let m;
+    while ((m = re.exec(maskedLine)) !== null) {
+      const before = maskedLine.slice(0, m.index);
+      const after = maskedLine.slice(m.index + m[1].length);
+      if (/\.\s*$/.test(before) && /^\s*\(/.test(after)) continue;
       selStart = lineStart + m.index;
       selEnd = selStart + m[1].length;
+      break;
     }
   }
   ed.focus();
